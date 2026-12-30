@@ -1,0 +1,110 @@
+import type { Permission } from "./permissions";
+
+/**
+ * Timestamp stored as ISO-8601 string or epoch milliseconds in client models.
+ */
+export type TimestampValue = string | number;
+
+export interface Workspace {
+  id: string;
+  name: string;
+  prefix: string;
+  ownerId: string;
+  joinCode: string;
+  qrVersion: number;
+  allowNegativeStock: boolean;
+  createdAt: TimestampValue;
+}
+
+export interface User {
+  id: string;
+  workspaceId: string;
+  displayName: string;
+  loginId: string;
+  roleId: string;
+  roleName: string;
+  permissions: Permission[];
+  active: boolean;
+  createdAt: TimestampValue;
+  updatedAt?: TimestampValue;
+}
+
+export type UserProfile = User;
+
+export interface Role {
+  id: string;
+  workspaceId: string;
+  name: string;
+  permissions: Permission[];
+  isBuiltIn: boolean;
+  createdAt: TimestampValue;
+}
+
+export interface Product {
+  id: string;
+  workspaceId: string;
+  name: string;
+  stock: number;
+  unit: string;
+  barcode: string;
+  category?: string;
+  lowStockLevel?: number;
+  archived: boolean;
+  createdAt: TimestampValue;
+  updatedAt: TimestampValue;
+}
+
+/**
+ * Stored separately at products/{productId}/private/pricing so roles without
+ * view_price permission cannot read prices via Firestore Security Rules.
+ */
+export interface ProductPricing {
+  workspaceId: string;
+  price: number;
+  updatedAt: TimestampValue;
+}
+
+export type StockChangeType = "add" | "remove" | "bill";
+
+export interface StockHistory {
+  id: string;
+  workspaceId: string;
+  productId: string;
+  productName?: string;
+  userId: string;
+  type: StockChangeType;
+  amount: number;
+  stockBefore: number;
+  stockAfter: number;
+  billId?: string | null;
+  note?: string;
+  createdAt: TimestampValue;
+}
+
+export interface BillLine {
+  productId: string;
+  name: string;
+  barcode?: string;
+  price: number;
+  quantity: number;
+}
+
+export interface Bill {
+  id: string;
+  workspaceId: string;
+  billNumber: number;
+  createdBy: string;
+  createdAt: TimestampValue;
+  customerName?: string | null;
+  lines: BillLine[];
+  /** Kept at 0 when tax is off so GST/tax can be enabled later without migration. */
+  tax: number;
+  total: number;
+}
+
+export interface WorkspaceCounter {
+  workspaceId: string;
+  nextBillNumber: number;
+  nextBarcodeNumber: number;
+}
+

@@ -1,0 +1,103 @@
+import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
+import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
+import {
+  connectFirestoreEmulator,
+  doc,
+  getDoc,
+  getFirestore,
+  setDoc,
+  type Firestore,
+} from "firebase/firestore";
+import type { Workspace } from "./types";
+
+export interface FirebaseClientConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  appId: string;
+}
+
+export interface FirebaseEmulatorOptions {
+  enabled: boolean;
+  host?: string;
+  authPort?: number;
+  firestorePort?: number;
+}
+
+export interface FirebaseClients {
+  app: FirebaseApp;
+  auth: Auth;
+  db: Firestore;
+  usingEmulators: boolean;
+  emulatorHost: string;
+}
+
+// Guard against calling connect*Emulator twice across Next.js/Metro Fast Refresh.
+let emulatorsConnected = false;
+
+export function initFirebase(
+  config: FirebaseClientConfig,
+  emulator?: FirebaseEmulatorOptions
+): FirebaseClients {
+  if (!config.apiKey || !config.projectId || !config.appId) {
+    throw new Error(
+      "Missing Firebase configuration. Check your .env.local / .env file."
+    );
+  }
+
+  const app = getApps().length > 0 ? getApp() : initializeApp(config);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  const usingEmulators = Boolean(emulator?.enabled);
+  const emulatorHost = emulator?.host || "127.0.0.1";
+  const authPort = emulator?.authPort ?? 9099;
+  const firestorePort = emulator?.firestorePort ?? 8080;
+
+  if (usingEmulators && !emulatorsConnected) {
+    connectAuthEmulator(auth, `http://${emulatorHost}:${authPort}`, {
+      disableWarnings: true,
+    });
+    connectFirestoreEmulator(db, emulatorHost, firestorePort);
+    emulatorsConnected = true;
+  }
+
+  return {
+    app,
+    auth,
+    db,
+    usingEmulators,
+    emulatorHost,
+  };
+}
+
+/**
+ * Step 3 verification helper: writes a test Workspace document and reads it back.
+ */
+export async function testWorkspaceRoundTrip(
+  db: Firestore,
+  workspaceId = "step3-test-workspace"
+): Promise<Workspace> {
+  const ref = doc(db, "workspaces", workspaceId);
+  const payload: Workspace = {
+    id: workspaceId,
+    name: "Himalaya Test Shop",
+    prefix: "HIM",
+    ownerId: "step3-check",
+    joinCode: "TEST01",
+    qrVersion: 1,
+    allowNegativeStock: false,
+    createdAt: new Date().toISOString(),
+  };
+
+  await setDoc(ref, payload);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    throw new Error("Workspace test document was written but could not be read.");
+  }
+
+  return snap.data() as Workspace;
+}
+
