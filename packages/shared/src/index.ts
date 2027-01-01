@@ -103,6 +103,18 @@ export type {
 } from "./history";
 
 export {
+  BILLS_PAGE_SIZE,
+  buildBillHtml,
+  createBillTransaction,
+  fetchBillsPage,
+} from "./billing";
+export type {
+  BillsPageResult,
+  CreateBillLineInput,
+  CreateBillParams,
+} from "./billing";
+
+export {
   encodeWorkspaceQrPayload,
   parseWorkspaceQrPayload,
   regenerateWorkspaceQrVersion,

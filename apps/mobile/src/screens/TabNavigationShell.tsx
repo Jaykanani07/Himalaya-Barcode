@@ -15,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { useOfflineStatus } from "../lib/useOfflineStatus";
+import { BillingScreen } from "./BillingScreen";
 import { HistoryScreen } from "./HistoryScreen";
 import { ScanScreen } from "./ScanScreen";
 
@@ -102,10 +103,7 @@ export function TabNavigationShell({
         ) : null}
 
         {effectiveTab === "billing" ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t("billingTabReadyTitle")}</Text>
-            <Text style={styles.cardBody}>{t("billingTabReadyBody")}</Text>
-          </View>
+          <BillingScreen user={user} workspace={workspace} />
         ) : null}
 
         {effectiveTab === "account" ? (

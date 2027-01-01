@@ -7,7 +7,14 @@ export function mapAuthError(error: unknown): string {
 
   const code = (error as { code?: string }).code ?? error.message;
 
+  if (code.startsWith("INSUFFICIENT_STOCK:")) {
+    const productName = code.slice("INSUFFICIENT_STOCK:".length);
+    return `${t("errorInsufficientStockForLine")}: ${productName}`;
+  }
+
   switch (code) {
+    case "EMPTY_BILL_LINES":
+      return t("errorEmptyBill");
     case "USER_DISABLED":
       return t("errorUserDisabled");
     case "PROFILE_NOT_FOUND":

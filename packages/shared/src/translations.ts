@@ -285,6 +285,30 @@ export const translations = {
   todayPresetButton: "Today",
   last7DaysPresetButton: "Last 7 days",
   allDatesPresetButton: "All dates",
+
+  // Billing & PDF (Step 13)
+  billingTitle: "Billing & invoices",
+  newBillTab: "New bill",
+  billsListTab: "Saved bills",
+  customerNameLabel: "Customer name (optional)",
+  customerNamePlaceholder: "Walk-in customer",
+  billAddProductPlaceholder: "Scan or type barcode / product name...",
+  billLinesTitle: "Bill items",
+  billEmptyLines: "Scan or search products to add them to this bill.",
+  billQtyLabel: "Qty",
+  billTotalLabel: "Total",
+  finishBillButton: "Finish bill",
+  finishingBillButton: "Saving bill...",
+  billSavedSuccess: "Bill saved",
+  printPdfButton: "Print / Save PDF",
+  reopenBillButton: "Open",
+  backToBillsButton: "Back to bills",
+  billNumberPrefix: "Bill #",
+  noBillsFound: "No bills saved yet.",
+  errorEmptyBill: "Add at least one item before finishing the bill.",
+  errorInsufficientStockForLine: "Not enough stock for",
+  removeLineButton: "Remove",
+  availableStockHint: "In stock",
 } as const;
 
 export type TranslationKey = keyof typeof translations;

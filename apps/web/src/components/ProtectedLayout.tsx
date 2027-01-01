@@ -104,9 +104,9 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
             </Link>
           ) : null}
           {can(user, "create_bill") ? (
-            <span className="text-zinc-400">
-              {t("navBilling")} ({t("comingSoonBadge")})
-            </span>
+            <Link href="/billing" className={navLinkClass("/billing")}>
+              {t("navBilling")}
+            </Link>
           ) : null}
         </nav>
       </header>
