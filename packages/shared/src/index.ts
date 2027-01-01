@@ -112,6 +112,7 @@ export type {
   BillsPageResult,
   CreateBillLineInput,
   CreateBillParams,
+  ReceiptFormat,
 } from "./billing";
 
 export {

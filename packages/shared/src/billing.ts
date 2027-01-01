@@ -252,15 +252,25 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
+export type ReceiptFormat = "standard" | "80mm" | "58mm";
+
 /**
  * Generates printable HTML for a bill PDF (used by expo-print on mobile and browser print on web).
+ * Supports standard A4/Letter PDF as well as 80mm and 58mm thermal receipt layouts.
  */
 export function buildBillHtml(
   bill: Bill,
   shopName: string,
-  showPrices: boolean
+  showPrices: boolean,
+  format: ReceiptFormat = "standard"
 ): string {
   const dateText = new Date(bill.createdAt).toLocaleString();
+  const isThermal = format === "80mm" || format === "58mm";
+  const maxWidth =
+    format === "58mm" ? "58mm" : format === "80mm" ? "80mm" : "680px";
+  const padding = isThermal ? "8px" : "24px";
+  const fontSize = format === "58mm" ? "11px" : format === "80mm" ? "12px" : "13px";
+
   const rowsHtml = bill.lines
     .map((line) => {
       const lineTotal = (line.price * line.quantity).toFixed(2);
@@ -285,14 +295,15 @@ export function buildBillHtml(
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Bill #${bill.billNumber}</title>
     <style>
-      body { font-family: Arial, Helvetica, sans-serif; color: #111827; padding: 24px; max-width: 680px; margin: 0 auto; }
-      h1 { font-size: 20px; margin: 0 0 4px 0; }
-      .meta { font-size: 12px; color: #4b5563; margin-bottom: 16px; }
-      table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-      th, td { border-bottom: 1px solid #e5e7eb; padding: 8px 6px; font-size: 13px; text-align: left; }
+      ${isThermal ? `@page { size: ${maxWidth} auto; margin: 2mm; }` : ""}
+      body { font-family: Arial, Helvetica, sans-serif; color: #111827; padding: ${padding}; max-width: ${maxWidth}; margin: 0 auto; font-size: ${fontSize}; }
+      h1 { font-size: ${isThermal ? "15px" : "20px"}; margin: 0 0 4px 0; }
+      .meta { font-size: ${isThermal ? "10px" : "12px"}; color: #4b5563; margin-bottom: 12px; }
+      table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+      th, td { border-bottom: 1px solid #e5e7eb; padding: ${isThermal ? "4px 2px" : "8px 6px"}; font-size: ${fontSize}; text-align: left; }
       th { background: #f9fafb; font-weight: 600; }
       .num { text-align: right; font-variant-numeric: tabular-nums; }
-      .total-row { margin-top: 16px; text-align: right; font-size: 16px; font-weight: 700; }
+      .total-row { margin-top: 12px; text-align: right; font-size: ${isThermal ? "14px" : "16px"}; font-weight: 700; }
     </style>
   </head>
   <body>

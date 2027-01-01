@@ -9,6 +9,7 @@ import {
   getProductPricing,
   t,
   type Bill,
+  type ReceiptFormat,
   type User,
   type Workspace,
 } from "@himalaya/shared";
@@ -53,6 +54,7 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
   } | null>(null);
 
   const [activeBill, setActiveBill] = useState<Bill | null>(null);
+  const [paperWidth, setPaperWidth] = useState<ReceiptFormat>("standard");
   const [bills, setBills] = useState<Bill[]>([]);
   const [loadingBills, setLoadingBills] = useState(false);
   const [cursorStack, setCursorStack] = useState<
@@ -174,7 +176,7 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
   }
 
   async function handlePrintBill(bill: Bill) {
-    const html = buildBillHtml(bill, workspace.name, canSeePrices);
+    const html = buildBillHtml(bill, workspace.name, canSeePrices, paperWidth);
     await Print.printAsync({ html });
   }
 
@@ -261,6 +263,34 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
               {t("billTotalLabel")}: {activeBill.total.toFixed(2)}
             </Text>
           ) : null}
+
+          <View style={styles.subTabRow}>
+            {(["standard", "80mm", "58mm"] as const).map((fmt) => {
+              const selected = paperWidth === fmt;
+              const label =
+                fmt === "standard"
+                  ? t("receiptStandardLabel")
+                  : fmt === "80mm"
+                    ? t("receipt80mmLabel")
+                    : t("receipt58mmLabel");
+              return (
+                <Pressable
+                  key={fmt}
+                  style={[styles.subTab, selected && styles.subTabActive]}
+                  onPress={() => setPaperWidth(fmt)}
+                >
+                  <Text
+                    style={[
+                      styles.subTabText,
+                      selected && styles.subTabTextActive,
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
           <Pressable
             style={styles.primaryButton}

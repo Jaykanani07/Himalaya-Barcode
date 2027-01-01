@@ -49,7 +49,7 @@ Inventory and billing system for a shop. Web app (Next.js), Android app (Expo Re
 - [x] Step 12: Sync test with many devices
 - [x] Step 13: Billing and PDF
 - [x] Step 14: iPhone web app (PWA)
-- [ ] Step 15: Printer support
+- [x] Step 15: Printer support (System Print/PDF + 58mm/80mm layouts; Bluetooth ESC/POS deferred until model chosen)
 - [ ] Step 16: Hardening, backups and release
 
 ---

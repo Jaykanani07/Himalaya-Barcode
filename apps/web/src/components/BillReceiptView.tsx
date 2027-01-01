@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { t, type Bill } from "@himalaya/shared";
+import { t, type Bill, type ReceiptFormat } from "@himalaya/shared";
 
 interface BillReceiptViewProps {
   bill: Bill;
@@ -17,6 +17,7 @@ export function BillReceiptView({
   onClose,
 }: BillReceiptViewProps) {
   const [shareHint, setShareHint] = useState<string | null>(null);
+  const [paperWidth, setPaperWidth] = useState<ReceiptFormat>("standard");
 
   async function handleShare() {
     setShareHint(null);
@@ -63,7 +64,17 @@ export function BillReceiptView({
           {t("backToBillsButton")}
         </button>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label={t("receiptWidthLabel")}
+            value={paperWidth}
+            onChange={(e) => setPaperWidth(e.target.value as ReceiptFormat)}
+            className="rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs font-medium text-zinc-700"
+          >
+            <option value="standard">{t("receiptStandardLabel")}</option>
+            <option value="80mm">{t("receipt80mmLabel")}</option>
+            <option value="58mm">{t("receipt58mmLabel")}</option>
+          </select>
           <button
             type="button"
             onClick={() => void handleShare()}
@@ -87,7 +98,15 @@ export function BillReceiptView({
         </p>
       ) : null}
 
-      <div className="mx-auto max-w-xl rounded-xl border border-zinc-200 bg-white p-6 print:border-0 print:p-0">
+      <div
+        className={`mx-auto rounded-xl border border-zinc-200 bg-white p-6 print:border-0 print:p-0 ${
+          paperWidth === "58mm"
+            ? "max-w-[240px] text-xs"
+            : paperWidth === "80mm"
+              ? "max-w-[320px] text-xs"
+              : "max-w-xl"
+        }`}
+      >
         <h2 className="text-xl font-bold text-zinc-900">{shopName}</h2>
         <div className="mt-2 space-y-0.5 text-xs text-zinc-600">
           <p>

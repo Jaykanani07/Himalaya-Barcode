@@ -318,6 +318,12 @@ export const translations = {
     "Could not open rear camera. Allow camera access in Safari settings or enter the barcode manually.",
   shareBillButton: "Share bill",
   shareNotSupportedHint: "Use Print / Save PDF to share or print via AirPrint.",
+
+  // Printer & receipt width (Step 15)
+  receiptWidthLabel: "Paper width",
+  receiptStandardLabel: "Standard PDF",
+  receipt80mmLabel: "80 mm",
+  receipt58mmLabel: "58 mm",
 } as const;
 
 export type TranslationKey = keyof typeof translations;
