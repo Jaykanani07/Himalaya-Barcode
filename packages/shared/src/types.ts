@@ -44,6 +44,7 @@ export interface Product {
   id: string;
   workspaceId: string;
   name: string;
+  nameLower?: string;
   stock: number;
   unit: string;
   barcode: string;

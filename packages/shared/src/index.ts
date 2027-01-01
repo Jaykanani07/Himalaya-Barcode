@@ -67,6 +67,26 @@ export {
 } from "./team";
 export type { CreateTeamMemberParams } from "./team";
 
+export { changeStock } from "./stock";
+export type { ChangeStockParams } from "./stock";
+
+export {
+  PRODUCTS_PAGE_SIZE,
+  createProduct,
+  fetchPricesForProducts,
+  findProductByBarcode,
+  formatGeneratedBarcode,
+  getProductPricing,
+  setProductArchived,
+  subscribeProductsPage,
+  updateProduct,
+} from "./products";
+export type {
+  CreateProductParams,
+  ProductsPageResult,
+  UpdateProductParams,
+} from "./products";
+
 /**
  * Simple verification helper used in Step 2 to confirm both apps
  * can import and execute TypeScript code from @himalaya/shared.

@@ -42,8 +42,8 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
       : "text-zinc-600 hover:text-zinc-900";
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900">
-      <header className="border-b border-zinc-200 bg-white">
+    <div className="min-h-screen bg-zinc-50 text-zinc-900 print:bg-white">
+      <header className="border-b border-zinc-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Link href="/" className="text-base font-semibold tracking-tight">
@@ -88,10 +88,10 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
               {t("navRoles")}
             </Link>
           ) : null}
-          {can(user, "edit_product") ? (
-            <span className="text-zinc-400">
-              {t("navProducts")} ({t("comingSoonBadge")})
-            </span>
+          {canAny(user, ["edit_product", "scan_product"]) ? (
+            <Link href="/products" className={navLinkClass("/products")}>
+              {t("navProducts")}
+            </Link>
           ) : null}
           {can(user, "manage_admins") ? (
             <span className="text-zinc-400">

@@ -16,7 +16,14 @@ export function mapAuthError(error: unknown): string {
     case "INVALID_ADMIN_FIELDS":
     case "INVALID_TEAM_MEMBER_FIELDS":
     case "INVALID_ROLE_NAME":
+    case "INVALID_PRODUCT_FIELDS":
       return t("errorMissingFields");
+    case "DUPLICATE_BARCODE":
+      return t("errorDuplicateBarcode");
+    case "INVALID_PRODUCT_PRICE":
+      return t("errorInvalidProductPrice");
+    case "INSUFFICIENT_STOCK":
+      return t("errorInsufficientStock");
     case "auth/invalid-credential":
     case "auth/wrong-password":
     case "auth/user-not-found":
