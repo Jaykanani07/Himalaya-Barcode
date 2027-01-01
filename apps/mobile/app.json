@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Himalaya Barcode",
+    "name": "Inventory Manager",
     "slug": "himalaya-barcode",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -27,7 +27,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Himalaya Barcode to scan workspace QR codes and product barcodes."
+          "cameraPermission": "Allow Inventory Manager to scan product barcodes and QR codes."
         }
       ]
     ],

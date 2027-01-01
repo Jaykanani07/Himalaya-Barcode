@@ -22,6 +22,7 @@ export function mapAuthError(error: unknown): string {
     case "INVALID_WORKSPACE_FIELDS":
     case "INVALID_ADMIN_FIELDS":
     case "INVALID_TEAM_MEMBER_FIELDS":
+    case "INVALID_LOGIN_ID":
     case "INVALID_ROLE_NAME":
     case "INVALID_PRODUCT_FIELDS":
       return t("errorMissingFields");

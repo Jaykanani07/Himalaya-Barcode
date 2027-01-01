@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  isSuperAdminUser,
+  listWorkspaces,
   loadSessionForAuthUser,
-  signInWithWorkspaceId,
+  signInWithUserId,
   signOutSession,
   t,
   type User,
@@ -19,41 +21,44 @@ import {
 } from "react-native";
 import { mapMobileAuthError } from "./src/lib/authErrors";
 import { getMobileFirebaseClients } from "./src/lib/firebase";
-import {
-  clearJoinedWorkspace,
-  loadJoinedWorkspace,
-  saveJoinedWorkspace,
-  type JoinedWorkspace,
-} from "./src/lib/workspaceStorage";
 import { LoginScreen } from "./src/screens/LoginScreen";
-import { QrJoinScreen } from "./src/screens/QrJoinScreen";
 import { TabNavigationShell } from "./src/screens/TabNavigationShell";
+import { WorkspacePickerScreen } from "./src/screens/WorkspacePickerScreen";
 
 export default function App() {
-  const [joined, setJoined] = useState<JoinedWorkspace | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [loadingWorkspaces, setLoadingWorkspaces] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const authOpInFlightRef = useRef(false);
 
+  async function refreshSuperAdminWorkspaces() {
+    setLoadingWorkspaces(true);
+    try {
+      const clients = getMobileFirebaseClients();
+      const list = await listWorkspaces(clients);
+      setWorkspaces(list);
+    } finally {
+      setLoadingWorkspaces(false);
+    }
+  }
+
   useEffect(() => {
     let active = true;
     const clients = getMobileFirebaseClients();
-    let unsubscribeAuth = () => {};
 
-    (async () => {
-      const savedJoined = await loadJoinedWorkspace();
-      if (!active) return;
-      setJoined(savedJoined);
-
-      unsubscribeAuth = onAuthStateChanged(clients.auth, async (authUser) => {
+    const unsubscribeAuth = onAuthStateChanged(
+      clients.auth,
+      async (authUser) => {
         if (!active || authOpInFlightRef.current) return;
 
         if (!authUser) {
           setUser(null);
           setWorkspace(null);
+          setWorkspaces([]);
           setInitializing(false);
           return;
         }
@@ -65,25 +70,22 @@ export default function App() {
           if (!session) {
             setUser(null);
             setWorkspace(null);
-          } else if (
-            savedJoined?.qrVersion !== null &&
-            savedJoined?.qrVersion !== undefined &&
-            session.workspace.qrVersion > savedJoined.qrVersion
-          ) {
-            await signOutSession(clients);
-            await clearJoinedWorkspace();
-            setJoined(null);
-            setUser(null);
+            setWorkspaces([]);
+          } else if (isSuperAdminUser(session.user)) {
+            setUser(session.user);
             setWorkspace(null);
-            setAuthError(t("staleWorkspaceQr"));
+            const list = await listWorkspaces(clients);
+            if (active) setWorkspaces(list);
           } else {
             setUser(session.user);
             setWorkspace(session.workspace);
+            setWorkspaces(session.workspace ? [session.workspace] : []);
           }
         } catch (err) {
           if (active) {
             setUser(null);
             setWorkspace(null);
+            setWorkspaces([]);
             setAuthError(mapMobileAuthError(err));
           }
         } finally {
@@ -91,8 +93,8 @@ export default function App() {
             setInitializing(false);
           }
         }
-      });
-    })();
+      }
+    );
 
     return () => {
       active = false;
@@ -100,40 +102,29 @@ export default function App() {
     };
   }, []);
 
-  async function handleJoined(next: JoinedWorkspace) {
-    setAuthError(null);
-    await saveJoinedWorkspace(next);
-    setJoined(next);
-  }
-
   async function handleLogin(loginId: string, password: string) {
-    if (!joined) return;
     setAuthError(null);
     authOpInFlightRef.current = true;
     const clients = getMobileFirebaseClients();
 
     try {
-      const session = await signInWithWorkspaceId(clients, {
-        workspaceId: joined.workspaceId,
+      const session = await signInWithUserId(clients, {
         loginId,
         password,
       });
 
-      if (
-        joined.qrVersion !== null &&
-        session.workspace.qrVersion > joined.qrVersion
-      ) {
-        await signOutSession(clients);
-        await clearJoinedWorkspace();
-        setJoined(null);
-        throw new Error("STALE_WORKSPACE_QR");
-      }
-
       setUser(session.user);
-      setWorkspace(session.workspace);
+      if (isSuperAdminUser(session.user)) {
+        setWorkspace(null);
+        await refreshSuperAdminWorkspaces();
+      } else {
+        setWorkspace(session.workspace);
+        setWorkspaces(session.workspace ? [session.workspace] : []);
+      }
     } catch (err) {
       setUser(null);
       setWorkspace(null);
+      setWorkspaces([]);
       setAuthError(mapMobileAuthError(err));
     } finally {
       authOpInFlightRef.current = false;
@@ -145,18 +136,7 @@ export default function App() {
     await signOutSession(clients);
     setUser(null);
     setWorkspace(null);
-  }
-
-  async function handleChangeWorkspace() {
-    const clients = getMobileFirebaseClients();
-    if (clients.auth.currentUser) {
-      await signOutSession(clients);
-    }
-    await clearJoinedWorkspace();
-    setUser(null);
-    setWorkspace(null);
-    setJoined(null);
-    setAuthError(null);
+    setWorkspaces([]);
   }
 
   let screen = null;
@@ -166,24 +146,29 @@ export default function App() {
         <Text style={styles.loadingText}>{t("loadingSession")}</Text>
       </View>
     );
-  } else if (!joined) {
-    screen = <QrJoinScreen onJoined={handleJoined} />;
-  } else if (!user || !workspace) {
+  } else if (!user) {
+    screen = <LoginScreen externalError={authError} onLogin={handleLogin} />;
+  } else if (isSuperAdminUser(user) && !workspace) {
     screen = (
-      <LoginScreen
-        joined={joined}
-        externalError={authError}
-        onLogin={handleLogin}
-        onChangeWorkspace={handleChangeWorkspace}
+      <WorkspacePickerScreen
+        workspaces={workspaces}
+        loading={loadingWorkspaces}
+        onSelect={setWorkspace}
+        onRefresh={refreshSuperAdminWorkspaces}
+        onSignOut={handleSignOut}
       />
     );
+  } else if (!workspace) {
+    screen = <LoginScreen externalError={authError} onLogin={handleLogin} />;
   } else {
     screen = (
       <TabNavigationShell
         user={user}
         workspace={workspace}
         onSignOut={handleSignOut}
-        onChangeWorkspace={handleChangeWorkspace}
+        onSwitchWorkspace={
+          isSuperAdminUser(user) ? () => setWorkspace(null) : undefined
+        }
       />
     );
   }
@@ -209,7 +194,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fafafa",
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: 16,
     color: "#52525b",
   },
 });

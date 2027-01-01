@@ -52,7 +52,7 @@ export function WebBarcodeScanner({ onScan }: WebBarcodeScannerProps) {
         { facingMode: "environment" },
         {
           fps: 10,
-          qrbox: { width: 240, height: 140 },
+          qrbox: { width: 220, height: 130 },
         },
         (decodedText) => {
           if (pauseRef.current || !decodedText) return;
@@ -87,16 +87,16 @@ export function WebBarcodeScanner({ onScan }: WebBarcodeScannerProps) {
   }
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium text-zinc-700">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-base font-medium text-zinc-700">
           {paused ? t("scanPausedHint") : t("scanPromptHint")}
         </p>
         {!active ? (
           <button
             type="button"
             onClick={() => void startCamera()}
-            className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700"
+            className="min-h-[44px] w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-base font-semibold text-white hover:bg-zinc-700 sm:w-auto"
           >
             {t("startCameraButton")}
           </button>
@@ -104,7 +104,7 @@ export function WebBarcodeScanner({ onScan }: WebBarcodeScannerProps) {
           <button
             type="button"
             onClick={() => void stopCamera()}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+            className="min-h-[44px] w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-base font-medium text-zinc-800 hover:bg-zinc-100 sm:w-auto"
           >
             {t("stopCameraButton")}
           </button>
@@ -112,18 +112,17 @@ export function WebBarcodeScanner({ onScan }: WebBarcodeScannerProps) {
       </div>
 
       {error ? (
-        <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-base text-red-700">
           {error}
         </p>
       ) : null}
 
       <div
         id={containerId}
-        className={`mt-3 overflow-hidden rounded-lg bg-zinc-900 ${
+        className={`mt-3 overflow-hidden rounded-xl bg-zinc-900 ${
           active ? "min-h-56" : "hidden"
         }`}
       />
     </div>
   );
 }
-

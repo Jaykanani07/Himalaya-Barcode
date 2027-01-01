@@ -68,13 +68,13 @@ function WorkspaceQrContent() {
         <h1 className="text-2xl font-semibold tracking-tight">
           {t("workspaceQrTitle")}
         </h1>
-        <p className="mt-1 text-sm text-zinc-600">{t("workspaceQrSubtitle")}</p>
+        <p className="mt-1 text-base text-zinc-600">{t("workspaceQrOptionalHint")}</p>
       </div>
 
       {feedback ? (
         <div
           role="status"
-          className={`rounded-lg border px-4 py-2.5 text-sm print:hidden ${
+          className={`rounded-xl border px-4 py-3 text-base print:hidden ${
             feedback.type === "ok"
               ? "border-emerald-200 bg-emerald-50 text-emerald-800"
               : "border-red-200 bg-red-50 text-red-700"
@@ -84,10 +84,9 @@ function WorkspaceQrContent() {
         </div>
       ) : null}
 
-      <div className="flex flex-col items-center rounded-xl border border-zinc-200 bg-white p-8 text-center print:border-0">
+      <div className="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-6 text-center print:border-0">
         <p className="text-lg font-semibold text-zinc-900">{workspace.name}</p>
-        <p className="mt-1 font-mono text-xs text-zinc-500">
-          {t("workspaceIdLabel")}: {workspace.id} •{" "}
+        <p className="mt-1 text-sm text-zinc-500">
           {t("workspaceQrVersionLabel")}: v{workspace.qrVersion}
         </p>
 

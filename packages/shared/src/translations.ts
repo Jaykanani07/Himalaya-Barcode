@@ -1,12 +1,14 @@
+import { APP_NAME } from "./config";
+
 /**
  * Central English translations file.
  * Kept in one place so another language (such as Gujarati) can be added later.
  */
 export const translations = {
-  appName: "Himalaya Inventory & Billing",
+  appName: APP_NAME,
   step2Ready: "Shared package connected",
-  webWelcomeTitle: "Himalaya Inventory & Billing (Web)",
-  mobileWelcomeTitle: "Himalaya Inventory & Billing (Mobile)",
+  webWelcomeTitle: `${APP_NAME} (Web)`,
+  mobileWelcomeTitle: `${APP_NAME} (Mobile)`,
   firebaseEmulatorLabel: "Firebase mode: Local Emulator",
   firebaseLiveLabel: "Firebase mode: Cloud Project",
   testWorkspaceButton: "Test Workspace Write & Read",
@@ -14,11 +16,11 @@ export const translations = {
   testWorkspaceSuccess: "Workspace round-trip passed",
   testWorkspaceFailed: "Workspace round-trip failed",
 
-  // Auth & Workspace Setup (Step 5)
+  // Auth & Workspaces
   loadingSession: "Checking session...",
   redirectingToLogin: "Redirecting to sign in...",
-  loginTitle: "Sign in to your shop",
-  loginSubtitle: "Enter your Workspace ID, User ID, and password.",
+  loginTitle: "Sign in",
+  loginSubtitle: "Enter your User ID and password.",
   workspaceIdLabel: "Workspace ID",
   workspaceIdPlaceholder: "e.g. xyz",
   userIdLabel: "User ID",
@@ -26,31 +28,56 @@ export const translations = {
   passwordLabel: "Password",
   passwordPlaceholder: "At least 6 characters",
   confirmPasswordLabel: "Confirm password",
-  signInButton: "Sign in",
-  signingInButton: "Signing in...",
-  firstTimePrompt: "Setting up a new shop for the first time?",
-  goToSetupLink: "Create workspace & super admin",
-  alreadyHaveWorkspacePrompt: "Already have a workspace?",
-  goToLoginLink: "Back to sign in",
+  signInButton: "Login",
+  signingInButton: "Logging in...",
+  firstTimePrompt: "",
+  goToSetupLink: "",
+  alreadyHaveWorkspacePrompt: "",
+  goToLoginLink: "Back to login",
 
-  setupTitle: "First-time shop setup",
+  setupTitle: "Workspaces",
   setupSubtitle:
-    "Create your shop workspace and the first Super Admin account.",
-  shopNameLabel: "Shop / Workspace name",
-  shopNamePlaceholder: "e.g. Himalaya Shop",
+    "Create a workspace, rename an existing workspace, or open it to manage staff, roles, and products.",
+  shopNameLabel: "Workspace name",
+  shopNamePlaceholder: "e.g. Main Store",
   barcodePrefixLabel: "Barcode prefix",
-  barcodePrefixPlaceholder: "e.g. XYZ",
+  barcodePrefixPlaceholder: "e.g. STR",
   ownerNameLabel: "Super Admin display name",
-  ownerNamePlaceholder: "e.g. Jay",
+  ownerNamePlaceholder: "e.g. Owner",
   createWorkspaceButton: "Create workspace",
   creatingWorkspaceButton: "Creating workspace...",
+  navWorkspaces: "Workspaces",
+  workspacesTitle: "Workspaces",
+  workspacesSubtitle:
+    "Create a workspace, rename it, or open it to manage its team, roles, and products.",
+  createWorkspaceFormTitle: "Create workspace",
+  workspaceNameLabel: "Workspace name",
+  workspaceNamePlaceholder: "e.g. Himalaya",
+  openWorkspaceButton: "Open workspace",
+  renameWorkspaceButton: "Rename",
+  saveWorkspaceNameButton: "Save name",
+  switchWorkspaceButton: "All workspaces",
+  noWorkspacesYet: "No workspaces yet. Create your first workspace above.",
+  workspaceCreatedSuccess: "Workspace created.",
+  workspaceUpdatedSuccess: "Workspace updated.",
+  activeWorkspaceBadge: "Current workspace",
+  superAdminBadge: "Super Admin",
+  selectWorkspaceMobileTitle: "Choose workspace",
+  selectWorkspaceMobileEmpty:
+    "No workspaces created yet. Create one in the web admin first.",
+  workspaceQrOptionalHint:
+    "Optional workspace reference QR (not required for login).",
+  openMenuButton: "Menu",
+  closeMenuButton: "Close",
+  noWorkspaceSelectedNotice:
+    "Choose or create a workspace on the Workspaces screen first.",
 
   // Auth errors
-  errorInvalidCredentials: "Invalid Workspace ID, User ID, or password.",
+  errorInvalidCredentials: "Invalid User ID or password.",
   errorUserDisabled: "This account has been disabled by an admin.",
-  errorProfileNotFound: "User profile was not found in this workspace.",
+  errorProfileNotFound: "Account profile was not found.",
   errorEmailInUse:
-    "That User ID already exists in this Workspace ID. Choose another or sign in.",
+    "That User ID is already taken. Choose another User ID.",
   errorPasswordMismatch: "Passwords do not match.",
   errorPasswordTooShort: "Password must be at least 6 characters.",
   errorMissingFields: "Please fill in all required fields.",

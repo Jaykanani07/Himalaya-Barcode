@@ -52,6 +52,8 @@ Inventory and billing system for a shop. Web app (Next.js), Android app (Expo Re
 - [x] Step 15: Printer support (System Print/PDF + 58mm/80mm layouts; Bluetooth ESC/POS deferred until model chosen)
 - [ ] Step 16: Hardening, backups and release
 
+> **Change Note (Login, Multi-Workspace & UI Update):** Public `/setup` and Workspace QR login requirements were removed. Super Admin is now seeded once via `firebase/scripts/seed-super-admin.js` (with custom claims and `.env` credentials); login on web and mobile requires only a globally unique User ID (`<loginId>@inventory.local`) and password; Super Admin routes to Workspace Management to create/rename/open workspaces with auto-generated internal IDs while admins/employees go straight into their workspace; branding uses a single neutral `APP_NAME` constant in `packages/shared/src/config.ts`; and screens were updated to a 360px mobile-first layout.
+
 ---
 
 ## Build Guide (Step Details & Checks)

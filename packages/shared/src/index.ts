@@ -1,3 +1,9 @@
+export {
+  APP_NAME,
+  APP_SHORT_NAME,
+  INTERNAL_AUTH_DOMAIN,
+} from "./config";
+
 export { t, translations } from "./translations";
 export type { TranslationKey } from "./translations";
 
@@ -39,20 +45,18 @@ export type {
 } from "./firebase";
 
 export {
+  createWorkspace,
+  isSuperAdminUser,
+  listWorkspaces,
   loadSessionForAuthUser,
   loginIdToEmail,
   normalizeLoginId,
-  normalizePrefix,
   normalizeWorkspaceId,
-  setupWorkspaceAndSuperAdmin,
-  signInWithWorkspaceId,
+  renameWorkspace,
+  signInWithUserId,
   signOutSession,
 } from "./auth";
-export type {
-  AuthSession,
-  SetupWorkspaceParams,
-  SignInParams,
-} from "./auth";
+export type { AuthSession, SignInParams } from "./auth";
 
 export {
   createCustomRole,

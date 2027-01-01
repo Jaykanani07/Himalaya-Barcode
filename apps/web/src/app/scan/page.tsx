@@ -159,60 +159,62 @@ function ScanContent() {
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("navScan")}</h1>
+    <div className="flex min-h-[calc(100vh-11rem)] flex-col justify-between gap-4">
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold tracking-tight">{t("navScan")}</h1>
 
-      <WebBarcodeScanner onScan={triggerLookup} />
+        <WebBarcodeScanner onScan={triggerLookup} />
 
-      <div className="flex gap-2">
-        <input
-          type="text"
-          placeholder={t("scanCodeInputPlaceholder")}
-          value={manualCode}
-          onChange={(e) => setManualCode(e.target.value)}
-          className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
-        />
-        <button
-          type="button"
-          onClick={() => triggerLookup(manualCode)}
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
-        >
-          {t("lookupBarcodeButton")}
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            placeholder={t("scanCodeInputPlaceholder")}
+            value={manualCode}
+            onChange={(e) => setManualCode(e.target.value)}
+            className="min-h-[48px] flex-1 rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => triggerLookup(manualCode)}
+            className="min-h-[48px] rounded-xl bg-zinc-900 px-5 py-3 text-base font-semibold text-white hover:bg-zinc-700"
+          >
+            {t("lookupBarcodeButton")}
+          </button>
+        </div>
+
+        {feedback ? (
+          <div
+            role="status"
+            className={`rounded-xl border px-4 py-3 text-base ${
+              feedback.type === "ok"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-red-200 bg-red-50 text-red-700"
+            }`}
+          >
+            {feedback.text}
+          </div>
+        ) : null}
       </div>
 
-      {feedback ? (
-        <div
-          role="status"
-          className={`rounded-lg border px-4 py-2.5 text-sm ${
-            feedback.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-700"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
-
       {loadingProduct ? (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 text-sm text-zinc-500">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5 text-base text-zinc-500">
           {t("loadingText")}
         </div>
       ) : activeBarcode && !product ? (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 space-y-3">
-          <h2 className="text-base font-semibold text-zinc-900">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
+          <h2 className="text-lg font-semibold text-zinc-900">
             {t("productNotFoundTitle")}
           </h2>
-          <p className="text-sm text-zinc-600">
+          <p className="text-base text-zinc-600 break-all">
             {t("productNotFoundBody")}:{" "}
             <code className="font-mono">{activeBarcode}</code>
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             {canCreate ? (
               <button
                 type="button"
                 onClick={() => setCreateOpen(true)}
-                className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-700"
+                className="min-h-[48px] flex-1 rounded-xl bg-zinc-900 px-4 py-3 text-base font-semibold text-white hover:bg-zinc-700"
               >
                 {t("createProductForBarcodeButton")}
               </button>
@@ -224,20 +226,20 @@ function ScanContent() {
                 setProduct(null);
                 setManualCode("");
               }}
-              className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+              className="min-h-[48px] rounded-xl border border-zinc-300 px-4 py-3 text-base font-medium text-zinc-700 hover:bg-zinc-100"
             >
               {t("clearScanButton")}
             </button>
           </div>
         </div>
       ) : product ? (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 space-y-4">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 shadow-sm">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold text-zinc-900">
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold text-zinc-900">
                 {product.name}
               </h2>
-              <p className="font-mono text-xs text-zinc-500">
+              <p className="font-mono text-sm text-zinc-500 break-all">
                 {product.barcode}
               </p>
             </div>
@@ -249,25 +251,25 @@ function ScanContent() {
                 setManualCode("");
                 setFeedback(null);
               }}
-              className="text-xs text-zinc-500 underline"
+              className="min-h-[44px] shrink-0 rounded-xl px-3 text-base font-medium text-zinc-600 underline"
             >
               {t("clearScanButton")}
             </button>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg bg-zinc-100 p-3">
-              <p className="text-xs text-zinc-500">{t("stockLabel")}</p>
-              <p className="mt-0.5 text-xl font-bold text-zinc-900">
+            <div className="rounded-xl bg-zinc-100 p-4">
+              <p className="text-sm text-zinc-500">{t("stockLabel")}</p>
+              <p className="mt-1 text-xl font-bold text-zinc-900">
                 {product.stock} {product.unit}
               </p>
             </div>
             {canSeePrice ? (
-              <div className="rounded-lg bg-zinc-100 p-3">
-                <p className="text-xs text-zinc-500">
+              <div className="rounded-xl bg-zinc-100 p-4">
+                <p className="text-sm text-zinc-500">
                   {t("productPriceLabel")}
                 </p>
-                <p className="mt-0.5 text-xl font-bold text-zinc-900">
+                <p className="mt-1 text-xl font-bold text-zinc-900">
                   {price !== null ? price.toFixed(2) : "—"}
                 </p>
               </div>
@@ -276,19 +278,19 @@ function ScanContent() {
 
           {typeof product.lowStockLevel === "number" &&
           product.stock <= product.lowStockLevel ? (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base font-medium text-amber-900">
               {t("lowStockWarningBanner")} ({product.lowStockLevel}{" "}
               {product.unit})
             </div>
           ) : null}
 
           {canAdd || canRemove ? (
-            <div className="space-y-3 border-t border-zinc-100 pt-4">
-              <div className="grid grid-cols-3 gap-2">
+            <div className="space-y-4 border-t border-zinc-100 pt-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label
                     htmlFor="scanQty"
-                    className="block text-xs font-medium text-zinc-700"
+                    className="block text-base font-medium text-zinc-700"
                   >
                     {t("stockAmountLabel")}
                   </label>
@@ -298,13 +300,13 @@ function ScanContent() {
                     min="1"
                     value={amountText}
                     onChange={(e) => setAmountText(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base"
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label
                     htmlFor="scanNote"
-                    className="block text-xs font-medium text-zinc-700"
+                    className="block text-base font-medium text-zinc-700"
                   >
                     {t("stockNoteLabel")}
                   </label>
@@ -314,7 +316,7 @@ function ScanContent() {
                     placeholder={t("stockNotePlaceholder")}
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base"
                   />
                 </div>
               </div>
@@ -325,7 +327,7 @@ function ScanContent() {
                     type="button"
                     disabled={updatingStock}
                     onClick={() => void handleStockChange("add")}
-                    className="rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="min-h-[52px] rounded-xl bg-emerald-800 px-4 py-3 text-base font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                   >
                     {updatingStock
                       ? t("updatingStockButton")
@@ -337,7 +339,7 @@ function ScanContent() {
                     type="button"
                     disabled={updatingStock}
                     onClick={() => void handleStockChange("remove")}
-                    className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-600 disabled:opacity-50"
+                    className="min-h-[52px] rounded-xl bg-red-700 px-4 py-3 text-base font-semibold text-white hover:bg-red-600 disabled:opacity-50"
                   >
                     {updatingStock
                       ? t("updatingStockButton")

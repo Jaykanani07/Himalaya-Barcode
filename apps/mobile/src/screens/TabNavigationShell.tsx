@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import {
+  APP_NAME,
   can,
   canAny,
+  isSuperAdminUser,
   t,
   type TranslationKey,
   type User,
@@ -40,14 +42,14 @@ interface TabNavigationShellProps {
   user: User;
   workspace: Workspace;
   onSignOut: () => Promise<void>;
-  onChangeWorkspace: () => Promise<void>;
+  onSwitchWorkspace?: () => void;
 }
 
 export function TabNavigationShell({
   user,
   workspace,
   onSignOut,
-  onChangeWorkspace,
+  onSwitchWorkspace,
 }: TabNavigationShellProps) {
   const allowedTabs = useMemo(() => getAllowedTabsForUser(user), [user]);
   const [activeTab, setActiveTab] = useState<MobileTabKey>(allowedTabs[0]);
@@ -74,18 +76,17 @@ export function TabNavigationShell({
   return (
     <View style={styles.root}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.shopName}>{workspace.name}</Text>
-          <Text style={styles.userSub}>
-            {user.displayName} • {user.roleName}
+        <View style={styles.headerText}>
+          <Text style={styles.shopName} numberOfLines={1}>
+            {workspace.name}
+          </Text>
+          <Text style={styles.userSub} numberOfLines={1}>
+            {user.displayName} • {user.roleName} • {APP_NAME}
           </Text>
         </View>
-        <View style={styles.headerBadges}>
-          {isOffline ? (
-            <Text style={styles.offlineBadge}>{t("offlineBadge")}</Text>
-          ) : null}
-          <Text style={styles.wsBadge}>{workspace.id}</Text>
-        </View>
+        {isOffline ? (
+          <Text style={styles.offlineBadge}>{t("offlineBadge")}</Text>
+        ) : null}
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -117,7 +118,7 @@ export function TabNavigationShell({
                 {t("dashboardRoleLabel")}: {user.roleName}
               </Text>
               <Text style={styles.cardBody}>
-                {t("dashboardWorkspaceLabel")}: {workspace.name} ({workspace.id})
+                {t("dashboardWorkspaceLabel")}: {workspace.name}
               </Text>
             </View>
 
@@ -134,20 +135,22 @@ export function TabNavigationShell({
               </View>
             </View>
 
+            {isSuperAdminUser(user) && onSwitchWorkspace ? (
+              <Pressable
+                style={styles.secondaryButton}
+                onPress={onSwitchWorkspace}
+              >
+                <Text style={styles.secondaryButtonText}>
+                  {t("switchWorkspaceButton")}
+                </Text>
+              </Pressable>
+            ) : null}
+
             <Pressable
               style={styles.primaryButton}
               onPress={() => void onSignOut()}
             >
               <Text style={styles.primaryButtonText}>{t("signOutButton")}</Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.secondaryButton}
-              onPress={() => void onChangeWorkspace()}
-            >
-              <Text style={styles.secondaryButtonText}>
-                {t("changeWorkspaceButton")}
-              </Text>
             </Pressable>
           </View>
         ) : null}
@@ -187,38 +190,28 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
+  },
+  headerText: {
+    flex: 1,
   },
   shopName: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "700",
     color: "#18181b",
   },
   userSub: {
-    fontSize: 12,
+    fontSize: 14,
     color: "#52525b",
     marginTop: 2,
-  },
-  wsBadge: {
-    backgroundColor: "#f4f4f5",
-    color: "#3f3f46",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  headerBadges: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
   },
   offlineBadge: {
     backgroundColor: "#fef3c7",
     color: "#92400e",
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: "700",
   },
   content: {
@@ -226,62 +219,66 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   accountStack: {
-    gap: 12,
+    gap: 14,
   },
   card: {
     backgroundColor: "#ffffff",
     borderColor: "#e4e4e7",
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 16,
-    gap: 6,
+    gap: 8,
   },
   cardTitle: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "700",
     color: "#18181b",
   },
   cardBody: {
-    fontSize: 13,
+    fontSize: 16,
     color: "#52525b",
   },
   permWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 6,
+    gap: 8,
     marginTop: 6,
   },
   permPill: {
     backgroundColor: "#f4f4f5",
     color: "#27272a",
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-    fontSize: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    fontSize: 14,
   },
   primaryButton: {
+    minHeight: 48,
     backgroundColor: "#18181b",
     paddingVertical: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     alignItems: "center",
+    justifyContent: "center",
   },
   primaryButtonText: {
     color: "#ffffff",
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "600",
   },
   secondaryButton: {
+    minHeight: 48,
     borderColor: "#d4d4d8",
     borderWidth: 1,
     backgroundColor: "#ffffff",
-    paddingVertical: 11,
-    borderRadius: 8,
+    paddingVertical: 12,
+    borderRadius: 12,
     alignItems: "center",
+    justifyContent: "center",
   },
   secondaryButtonText: {
     color: "#18181b",
-    fontSize: 14,
-    fontWeight: "500",
+    fontSize: 16,
+    fontWeight: "600",
   },
   tabBar: {
     flexDirection: "row",
@@ -291,15 +288,17 @@ const styles = StyleSheet.create({
   },
   tabItem: {
     flex: 1,
+    minHeight: 52,
     paddingVertical: 14,
     alignItems: "center",
+    justifyContent: "center",
   },
   tabItemActive: {
     borderTopColor: "#18181b",
-    borderTopWidth: 2,
+    borderTopWidth: 3,
   },
   tabText: {
-    fontSize: 13,
+    fontSize: 15,
     color: "#71717a",
     fontWeight: "500",
   },
@@ -308,4 +307,3 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 });
-

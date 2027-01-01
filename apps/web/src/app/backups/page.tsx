@@ -69,7 +69,7 @@ function BackupsContent() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `himalaya-backup-${workspace.id}-${backup.exportedAt.slice(0, 10)}.json`;
+      a.download = `inventory-backup-${workspace.id}-${backup.exportedAt.slice(0, 10)}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();

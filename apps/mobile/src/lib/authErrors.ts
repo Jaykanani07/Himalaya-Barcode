@@ -28,6 +28,7 @@ export function mapMobileAuthError(error: unknown): string {
     case "DUPLICATE_BARCODE":
       return t("errorDuplicateBarcode");
     case "INVALID_PRODUCT_FIELDS":
+    case "INVALID_LOGIN_ID":
       return t("errorMissingFields");
     case "INVALID_PRODUCT_PRICE":
       return t("errorInvalidProductPrice");

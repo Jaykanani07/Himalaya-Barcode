@@ -113,8 +113,8 @@ export async function testWorkspaceRoundTrip(
   const ref = doc(db, "workspaces", workspaceId);
   const payload: Workspace = {
     id: workspaceId,
-    name: "Himalaya Test Shop",
-    prefix: "HIM",
+    name: "Sample Test Shop",
+    prefix: "SMP",
     ownerId: "step3-check",
     joinCode: "TEST01",
     qrVersion: 1,

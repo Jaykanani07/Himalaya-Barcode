@@ -351,69 +351,108 @@ function HistoryContent() {
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+      <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
         {loading ? (
-          <p className="p-5 text-sm text-zinc-500">{t("loadingText")}</p>
+          <p className="p-5 text-base text-zinc-500">{t("loadingText")}</p>
         ) : entries.length === 0 ? (
-          <p className="p-5 text-sm text-zinc-500">{t("noHistoryFound")}</p>
+          <p className="p-5 text-base text-zinc-500">{t("noHistoryFound")}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-600">
-                <tr>
-                  <th className="px-4 py-3 font-medium">{t("historyColTime")}</th>
-                  <th className="px-4 py-3 font-medium">{t("historyColProduct")}</th>
-                  <th className="px-4 py-3 font-medium">{t("historyColUser")}</th>
-                  <th className="px-4 py-3 font-medium">{t("historyColType")}</th>
-                  <th className="px-4 py-3 font-medium">{t("historyColChange")}</th>
-                  <th className="px-4 py-3 font-medium">{t("historyColBeforeAfter")}</th>
-                  <th className="px-4 py-3 font-medium">{t("historyColNote")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {entries.map((entry) => {
-                  const sign = entry.type === "add" ? "+" : "-";
-                  return (
-                    <tr key={entry.id} className="hover:bg-zinc-50">
-                      <td className="whitespace-nowrap px-4 py-3 text-zinc-600">
-                        {new Date(entry.createdAt).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-zinc-900">
+          <>
+            <div className="divide-y divide-zinc-100 md:hidden">
+              {entries.map((entry) => {
+                const sign = entry.type === "add" ? "+" : "-";
+                return (
+                  <div key={entry.id} className="space-y-2 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-base font-semibold text-zinc-900">
                         {entry.productName ?? entry.productId}
-                      </td>
-                      <td className="px-4 py-3 text-zinc-700">
-                        {userDisplayMap[entry.userId] ?? entry.userId}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded px-2 py-0.5 font-medium ${
-                            entry.type === "add"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-amber-50 text-amber-800"
-                          }`}
-                        >
-                          {typeLabel(entry.type)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-mono font-semibold text-zinc-900">
-                        {sign}
+                      </p>
+                      <span
+                        className={`shrink-0 rounded-lg px-2.5 py-1 text-sm font-semibold ${
+                          entry.type === "add"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-amber-50 text-amber-800"
+                        }`}
+                      >
+                        {typeLabel(entry.type)} {sign}
                         {entry.amount}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-zinc-700">
-                        {entry.stockBefore} {"->"} {entry.stockAfter}
-                      </td>
-                      <td className="px-4 py-3 text-zinc-500">
-                        {entry.billId ? `Bill: ${entry.billId}` : entry.note ?? "—"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </span>
+                    </div>
+                    <p className="text-sm text-zinc-600">
+                      {userDisplayMap[entry.userId] ?? entry.userId} •{" "}
+                      {new Date(entry.createdAt).toLocaleString()}
+                    </p>
+                    <p className="font-mono text-sm text-zinc-700">
+                      {entry.stockBefore} {"->"} {entry.stockAfter}
+                      {entry.billId
+                        ? ` • Bill: ${entry.billId}`
+                        : entry.note
+                          ? ` • ${entry.note}`
+                          : ""}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-600">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">{t("historyColTime")}</th>
+                    <th className="px-4 py-3 font-medium">{t("historyColProduct")}</th>
+                    <th className="px-4 py-3 font-medium">{t("historyColUser")}</th>
+                    <th className="px-4 py-3 font-medium">{t("historyColType")}</th>
+                    <th className="px-4 py-3 font-medium">{t("historyColChange")}</th>
+                    <th className="px-4 py-3 font-medium">{t("historyColBeforeAfter")}</th>
+                    <th className="px-4 py-3 font-medium">{t("historyColNote")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {entries.map((entry) => {
+                    const sign = entry.type === "add" ? "+" : "-";
+                    return (
+                      <tr key={entry.id} className="hover:bg-zinc-50">
+                        <td className="whitespace-nowrap px-4 py-3 text-zinc-600">
+                          {new Date(entry.createdAt).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-zinc-900">
+                          {entry.productName ?? entry.productId}
+                        </td>
+                        <td className="px-4 py-3 text-zinc-700">
+                          {userDisplayMap[entry.userId] ?? entry.userId}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`rounded px-2 py-0.5 font-medium ${
+                              entry.type === "add"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-amber-50 text-amber-800"
+                            }`}
+                          >
+                            {typeLabel(entry.type)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 font-mono font-semibold text-zinc-900">
+                          {sign}
+                          {entry.amount}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-zinc-700">
+                          {entry.stockBefore} {"->"} {entry.stockAfter}
+                        </td>
+                        <td className="px-4 py-3 text-zinc-500">
+                          {entry.billId ? `Bill: ${entry.billId}` : entry.note ?? "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
-        <div className="flex items-center justify-between border-t border-zinc-100 px-4 py-3 text-xs text-zinc-600">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 px-4 py-3 text-base text-zinc-600">
           <span>
             {t("pageLabel")} {cursorStack.length}
           </span>
@@ -425,7 +464,7 @@ function HistoryContent() {
                 setLoading(true);
                 setCursorStack((prev) => prev.slice(0, -1));
               }}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
+              className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
             >
               {t("previousPageButton")}
             </button>
@@ -437,7 +476,7 @@ function HistoryContent() {
                 setLoading(true);
                 setCursorStack((prev) => [...prev, lastDoc]);
               }}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
+              className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
             >
               {t("nextPageButton")}
             </button>

@@ -1,11 +1,17 @@
 import {
-  createUserWithEmailAndPassword,
-  deleteUser,
   signInWithEmailAndPassword,
   signOut,
   type User as FirebaseAuthUser,
 } from "firebase/auth";
-import { doc, getDoc, writeBatch } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  updateDoc,
+  writeBatch,
+} from "firebase/firestore";
+import { INTERNAL_AUTH_DOMAIN } from "./config";
 import type { FirebaseClients } from "./firebase";
 import {
   BUILT_IN_ROLE_LABELS,
@@ -29,45 +35,44 @@ export function normalizeLoginId(raw: string): string {
     .replace(/[^a-z0-9._-]+/g, "");
 }
 
-export function normalizePrefix(raw: string): string {
-  return raw
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "")
-    .slice(0, 8);
-}
-
 /**
- * Maps a shop Workspace ID and staff User ID into an internal Firebase Auth email,
- * e.g. loginId "owner" + workspaceId "xyz" -> "owner@xyz.local".
+ * Maps a globally unique User ID into a non-colliding internal Firebase Auth email.
  */
-export function loginIdToEmail(loginId: string, workspaceId: string): string {
+export function loginIdToEmail(loginId: string): string {
   const cleanUser = normalizeLoginId(loginId);
-  const cleanWorkspace = normalizeWorkspaceId(workspaceId);
-  if (!cleanUser || !cleanWorkspace) {
-    throw new Error("Workspace ID and User ID are required.");
+  if (!cleanUser) {
+    throw new Error("INVALID_LOGIN_ID");
   }
-  return `${cleanUser}@${cleanWorkspace}.local`;
+  return `${cleanUser}@${INTERNAL_AUTH_DOMAIN}`;
 }
 
 export interface SignInParams {
-  workspaceId: string;
-  loginId: string;
-  password: string;
-}
-
-export interface SetupWorkspaceParams {
-  workspaceName: string;
-  workspaceId: string;
-  prefix: string;
-  displayName: string;
   loginId: string;
   password: string;
 }
 
 export interface AuthSession {
   user: User;
-  workspace: Workspace;
+  workspace: Workspace | null;
+}
+
+export function isSuperAdminUser(
+  user: Pick<User, "roleId"> | null | undefined
+): boolean {
+  return user?.roleId === "superAdmin";
+}
+
+function generateAutoPrefix(workspaceName: string): string {
+  const letters = workspaceName
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "")
+    .slice(0, 3);
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 2; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `${letters || "WS"}${suffix}`;
 }
 
 function generateJoinCode(prefix: string): string {
@@ -94,6 +99,10 @@ export async function loadSessionForAuthUser(
     throw new Error("USER_DISABLED");
   }
 
+  if (user.roleId === "superAdmin" || !user.workspaceId) {
+    return { user, workspace: null };
+  }
+
   const wsSnap = await getDoc(doc(clients.db, "workspaces", user.workspaceId));
   if (!wsSnap.exists()) {
     return null;
@@ -103,12 +112,11 @@ export async function loadSessionForAuthUser(
   return { user, workspace };
 }
 
-export async function signInWithWorkspaceId(
+export async function signInWithUserId(
   clients: FirebaseClients,
   params: SignInParams
 ): Promise<AuthSession> {
-  const cleanWorkspace = normalizeWorkspaceId(params.workspaceId);
-  const email = loginIdToEmail(params.loginId, cleanWorkspace);
+  const email = loginIdToEmail(params.loginId);
   const cred = await signInWithEmailAndPassword(
     clients.auth,
     email,
@@ -116,7 +124,7 @@ export async function signInWithWorkspaceId(
   );
 
   const session = await loadSessionForAuthUser(clients, cred.user);
-  if (!session || session.workspace.id !== cleanWorkspace) {
+  if (!session) {
     await signOut(clients.auth);
     throw new Error("PROFILE_NOT_FOUND");
   }
@@ -124,95 +132,86 @@ export async function signInWithWorkspaceId(
   return session;
 }
 
-export async function setupWorkspaceAndSuperAdmin(
-  clients: FirebaseClients,
-  params: SetupWorkspaceParams
-): Promise<AuthSession> {
-  const cleanWorkspaceId = normalizeWorkspaceId(params.workspaceId);
-  const cleanLoginId = normalizeLoginId(params.loginId);
-  const cleanPrefix = normalizePrefix(params.prefix);
-  const workspaceName = params.workspaceName.trim();
-  const displayName = params.displayName.trim();
+export async function listWorkspaces(
+  clients: FirebaseClients
+): Promise<Workspace[]> {
+  const snap = await getDocs(collection(clients.db, "workspaces"));
+  return snap.docs
+    .map((d) => d.data() as Workspace)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
 
-  if (!workspaceName || !cleanWorkspaceId || !cleanPrefix) {
+export async function createWorkspace(
+  clients: FirebaseClients,
+  ownerId: string,
+  rawName: string
+): Promise<Workspace> {
+  const name = rawName.trim();
+  if (!name) {
     throw new Error("INVALID_WORKSPACE_FIELDS");
   }
-  if (!cleanLoginId || !displayName || params.password.length < 6) {
-    throw new Error("INVALID_ADMIN_FIELDS");
-  }
 
-  const email = loginIdToEmail(cleanLoginId, cleanWorkspaceId);
-  const cred = await createUserWithEmailAndPassword(
-    clients.auth,
-    email,
-    params.password
-  );
-
+  const wsRef = doc(collection(clients.db, "workspaces"));
+  const workspaceId = wsRef.id;
+  const prefix = generateAutoPrefix(name);
   const now = new Date().toISOString();
+
   const workspace: Workspace = {
-    id: cleanWorkspaceId,
-    name: workspaceName,
-    prefix: cleanPrefix,
-    ownerId: cred.user.uid,
-    joinCode: generateJoinCode(cleanPrefix),
+    id: workspaceId,
+    name,
+    prefix,
+    ownerId,
+    joinCode: generateJoinCode(prefix),
     qrVersion: 1,
     allowNegativeStock: false,
     createdAt: now,
   };
 
-  const user: User = {
-    id: cred.user.uid,
-    workspaceId: cleanWorkspaceId,
-    displayName,
-    loginId: cleanLoginId,
-    roleId: "superAdmin",
-    roleName: BUILT_IN_ROLE_LABELS.superAdmin,
-    permissions: [...BUILT_IN_ROLE_PERMISSIONS.superAdmin],
-    active: true,
-    createdAt: now,
-  };
-
   const counter: WorkspaceCounter = {
-    workspaceId: cleanWorkspaceId,
+    workspaceId,
     nextBillNumber: 1,
     nextBarcodeNumber: 1,
   };
 
-  try {
-    const batch = writeBatch(clients.db);
-    batch.set(doc(clients.db, "workspaces", cleanWorkspaceId), workspace);
-    batch.set(doc(clients.db, "users", cred.user.uid), user);
-    batch.set(doc(clients.db, "counters", cleanWorkspaceId), counter);
+  const batch = writeBatch(clients.db);
+  batch.set(wsRef, workspace);
+  batch.set(doc(clients.db, "counters", workspaceId), counter);
 
-    const roleKeys: BuiltInRoleKey[] = [
-      "superAdmin",
-      "admin",
-      "employeeFull",
-      "employeeScanOnly",
-    ];
-    for (const key of roleKeys) {
-      const roleId = `${cleanWorkspaceId}_${key}`;
-      const role: Role = {
-        id: roleId,
-        workspaceId: cleanWorkspaceId,
-        name: BUILT_IN_ROLE_LABELS[key],
-        permissions: [...BUILT_IN_ROLE_PERMISSIONS[key]],
-        isBuiltIn: true,
-        createdAt: now,
-      };
-      batch.set(doc(clients.db, "roles", roleId), role);
-    }
-
-    await batch.commit();
-    return { user, workspace };
-  } catch (error) {
-    // Clean up orphaned auth account if Firestore bootstrap fails
-    await deleteUser(cred.user).catch(() => {});
-    throw error;
+  const roleKeys: BuiltInRoleKey[] = [
+    "admin",
+    "employeeFull",
+    "employeeScanOnly",
+  ];
+  for (const key of roleKeys) {
+    const roleId = `${workspaceId}_${key}`;
+    const role: Role = {
+      id: roleId,
+      workspaceId,
+      name: BUILT_IN_ROLE_LABELS[key],
+      permissions: [...BUILT_IN_ROLE_PERMISSIONS[key]],
+      isBuiltIn: true,
+      createdAt: now,
+    };
+    batch.set(doc(clients.db, "roles", roleId), role);
   }
+
+  await batch.commit();
+  return workspace;
+}
+
+export async function renameWorkspace(
+  clients: FirebaseClients,
+  workspaceId: string,
+  rawName: string
+): Promise<string> {
+  const name = rawName.trim();
+  if (!name) {
+    throw new Error("INVALID_WORKSPACE_FIELDS");
+  }
+  await updateDoc(doc(clients.db, "workspaces", workspaceId), { name });
+  return name;
 }
 
 export async function signOutSession(clients: FirebaseClients): Promise<void> {
   await signOut(clients.auth);
 }
-

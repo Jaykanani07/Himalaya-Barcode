@@ -240,7 +240,7 @@ function BillingContent() {
             <button
               type="button"
               onClick={() => setTab("new")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+              className={`min-h-[44px] rounded-xl px-4 py-2 text-base font-medium ${
                 tab === "new"
                   ? "bg-zinc-900 text-white"
                   : "border border-zinc-300 bg-white text-zinc-700"
@@ -256,7 +256,7 @@ function BillingContent() {
               setCursorStack([null]);
               setTab("list");
             }}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+            className={`min-h-[44px] rounded-xl px-4 py-2 text-base font-medium ${
               tab === "list"
                 ? "bg-zinc-900 text-white"
                 : "border border-zinc-300 bg-white text-zinc-700"
@@ -284,28 +284,28 @@ function BillingContent() {
         <div className="space-y-4">
           <WebBarcodeScanner onScan={(code) => void handleBarcodeScan(code)} />
 
-          <div className="grid gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:grid-cols-2">
             <div className="relative">
               <input
                 type="text"
                 placeholder={t("billAddProductPlaceholder")}
                 value={searchText}
                 onChange={(e) => void handleSearchChange(e.target.value)}
-                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+                className="min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
               />
               {matches.length > 0 ? (
-                <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-zinc-200 bg-white shadow-lg">
+                <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-zinc-200 bg-white shadow-lg">
                   {matches.map((p) => (
                     <button
                       key={p.id}
                       type="button"
                       onClick={() => void addProductToCart(p)}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-zinc-100"
+                      className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-base hover:bg-zinc-100"
                     >
                       <span className="font-medium text-zinc-900">
                         {p.name}
                       </span>
-                      <span className="font-mono text-zinc-500">
+                      <span className="font-mono text-sm text-zinc-500">
                         {p.barcode} ({p.stock} {p.unit})
                       </span>
                     </button>
@@ -319,7 +319,7 @@ function BillingContent() {
               placeholder={t("customerNamePlaceholder")}
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
-              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+              className="min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
             />
           </div>
 
@@ -357,12 +357,12 @@ function BillingContent() {
                             Number(e.target.value) || 0
                           )
                         }
-                        className="w-20 rounded-lg border border-zinc-300 px-2.5 py-1 text-sm"
+                        className="min-h-[44px] w-20 rounded-xl border border-zinc-300 px-3 py-2 text-base"
                       />
                       <button
                         type="button"
                         onClick={() => updateQuantity(line.productId, 0)}
-                        className="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-100"
+                        className="min-h-[44px] rounded-xl border border-zinc-300 px-3 py-2 text-base text-zinc-700 hover:bg-zinc-100"
                       >
                         {t("removeLineButton")}
                       </button>
@@ -372,9 +372,9 @@ function BillingContent() {
               </div>
             )}
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+            <div className="mt-4 flex flex-col gap-3 border-t border-zinc-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
               {canSeePrices ? (
-                <p className="text-lg font-bold text-zinc-900">
+                <p className="text-xl font-bold text-zinc-900">
                   {t("billTotalLabel")}: {runningTotal.toFixed(2)}
                 </p>
               ) : (
@@ -384,7 +384,7 @@ function BillingContent() {
                 type="button"
                 disabled={saving}
                 onClick={() => void handleFinishBill()}
-                className="rounded-lg bg-zinc-900 px-5 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
+                className="min-h-[48px] w-full rounded-xl bg-zinc-900 px-5 py-3 text-base font-semibold text-white hover:bg-zinc-700 disabled:opacity-50 sm:w-auto"
               >
                 {saving ? t("finishingBillButton") : t("finishBillButton")}
               </button>
@@ -419,7 +419,7 @@ function BillingContent() {
                   <button
                     type="button"
                     onClick={() => setActiveBill(b)}
-                    className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                    className="min-h-[44px] w-full rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700 hover:bg-zinc-100 sm:w-auto"
                   >
                     {t("reopenBillButton")}
                   </button>

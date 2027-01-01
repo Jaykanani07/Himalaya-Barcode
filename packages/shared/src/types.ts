@@ -20,7 +20,7 @@ export interface Workspace {
 
 export interface User {
   id: string;
-  workspaceId: string;
+  workspaceId: string | null;
   displayName: string;
   loginId: string;
   roleId: string;

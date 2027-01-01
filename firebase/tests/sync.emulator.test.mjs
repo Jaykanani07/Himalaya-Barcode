@@ -6,6 +6,9 @@ import { after, before, describe, it } from "node:test";
 import ts from "typescript";
 
 const require = Module.createRequire(import.meta.url);
+const { getApps: getAdminApps, initializeApp: initAdminApp } = require("firebase-admin/app");
+const { getAuth: getAdminAuth } = require("firebase-admin/auth");
+const { getFirestore: getAdminFirestore } = require("firebase-admin/firestore");
 const { deleteApp, initializeApp } = require("firebase/app");
 const { connectAuthEmulator, getAuth } = require("firebase/auth");
 const {
@@ -102,30 +105,53 @@ describe("Multi-device & offline sync", () => {
 
   it("converges stock == sum(stockHistory) across 50 mixed changes from 3 devices including offline reconnect", async () => {
     const [d1, d2, d3] = devices;
-    const wsId = `sync-ws-${Date.now()}`;
+    if (!getAdminApps().length) {
+      initAdminApp({ projectId });
+    }
+    const adminAuth = getAdminAuth();
+    const adminDb = getAdminFirestore();
+    const superLoginId = `super-${Date.now()}`;
+    const superRec = await adminAuth.createUser({
+      email: `${superLoginId}@inventory.local`,
+      password: "password123",
+      displayName: "Sync Super Admin",
+    });
+    await adminAuth.setCustomUserClaims(superRec.uid, {
+      role: "superAdmin",
+      workspaceId: null,
+    });
+    await adminDb.collection("users").doc(superRec.uid).set({
+      id: superRec.uid,
+      workspaceId: null,
+      displayName: "Sync Super Admin",
+      loginId: superLoginId,
+      roleId: "superAdmin",
+      roleName: "Super Admin",
+      permissions: shared.PERMISSIONS,
+      active: true,
+      createdAt: new Date().toISOString(),
+    });
 
-    // 1. Setup workspace + 3 staff accounts on Device 1
-    const owner = await shared.setupWorkspaceAndSuperAdmin(d1, {
-      workspaceName: "Sync Test Shop",
-      workspaceId: wsId,
-      prefix: "SYN",
-      displayName: "Device 1 Owner",
-      loginId: "staff1",
+    const owner = await shared.signInWithUserId(d1, {
+      loginId: superLoginId,
       password: "password123",
     });
+    const ws = await shared.createWorkspace(d1, owner.user.id, "Sync Test Shop");
+    const wsId = ws.id;
 
     const roles = await shared.listWorkspaceRoles(d1, wsId);
     const fullRole = roles.find((r) => r.id === `${wsId}_employeeFull`);
+    const suffix = Date.now();
     await shared.createTeamMember(d1, {
       workspaceId: wsId,
-      loginId: "staff2",
+      loginId: `staff2-${suffix}`,
       displayName: "Device 2 Staff",
       password: "password123",
       role: fullRole,
     });
     await shared.createTeamMember(d1, {
       workspaceId: wsId,
-      loginId: "staff3",
+      loginId: `staff3-${suffix}`,
       displayName: "Device 3 Staff",
       password: "password123",
       role: fullRole,
@@ -133,7 +159,7 @@ describe("Multi-device & offline sync", () => {
 
     const { product } = await shared.createProduct(d1, {
       workspaceId: wsId,
-      workspacePrefix: "SYN",
+      workspacePrefix: ws.prefix,
       userId: owner.user.id,
       name: "Sync Test Item",
       price: 100,
@@ -142,14 +168,12 @@ describe("Multi-device & offline sync", () => {
     });
 
     // 2. Sign in Device 2 and Device 3
-    const s2 = await shared.signInWithWorkspaceId(d2, {
-      workspaceId: wsId,
-      loginId: "staff2",
+    const s2 = await shared.signInWithUserId(d2, {
+      loginId: `staff2-${suffix}`,
       password: "password123",
     });
-    const s3 = await shared.signInWithWorkspaceId(d3, {
-      workspaceId: wsId,
-      loginId: "staff3",
+    const s3 = await shared.signInWithUserId(d3, {
+      loginId: `staff3-${suffix}`,
       password: "password123",
     });
 

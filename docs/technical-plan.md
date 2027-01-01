@@ -74,13 +74,13 @@ All three clients read and write the same Firestore database, so every change sh
 ## 4. Modules and How They Connect
 
 ### 4.1 Authentication module
-Handles login with user ID and password. It uses Firebase Authentication with email and password, where the user ID is turned into an internal email like `userid@workspace.local` behind the scenes. After login it loads the user's profile, which holds the workspace ID and the role. Every other module asks this module who the current user is and what role they have.
+Handles login with User ID and password only (no Workspace ID field and no Workspace QR step). It uses Firebase Authentication with email and password, mapping each globally unique User ID to a non-colliding internal email (`userid@inventory.local`) behind the scenes. The platform Super Admin is created via a one-time Node.js Admin SDK seed script (`firebase/scripts/seed-super-admin.js`) with custom claims (`role: "superAdmin"`). After login, the app loads the user's profile and routes by role: `superAdmin` goes to Workspace Management, while admins and employees go straight into their assigned workspace. Disabled users are blocked.
 
 ### 4.2 Workspace module
-The super admin creates a workspace, for example `XYZ`. A workspace has a name, an ID, an owner, and a join code. All data belongs to one workspace, so one deployment can serve more than one shop later. Every product, bill, and user document stores its workspace ID.
+Only the Super Admin can create, rename, list, and open workspaces. Creating a workspace asks only for the workspace name (e.g. `Himalaya`), automatically generating an internal unique `workspaceId` and barcode prefix without exposing IDs in the UI. All workspace data (`users`, `roles`, `products`, `stockHistory`, `bills`, `counters`) stores its `workspaceId` so multiple workspaces stay completely isolated.
 
 ### 4.3 Team and Roles module
-The web app lets the super admin and admins add team members with a user ID, password, and role. Roles are stored on the user profile. The permissions module reads the role to decide what the person can see and do. Only the web app creates users, so employees never sign up on their own.
+Inside any workspace, the Super Admin or an admin creates team members with a User ID (globally unique across all workspaces), password, and role. Only the Super Admin can create workspaces and admin accounts; workspace admins can manage employees only. Roles are stored on the user profile (with custom claim verification supported in Firestore Rules). Public self-signup and first-time-setup screens are disabled.
 
 ### 4.4 Permissions module
 A fixed list of permissions: scan product, view price, add stock, remove stock, create bill, view history, edit product, manage team. Each role is a set of these permissions. The mobile and web screens hide what the role cannot use, and the Firebase Security Rules enforce the same thing on the server, so hiding a price is real and not only cosmetic.
@@ -109,16 +109,16 @@ Turns a saved bill into a PDF and sends it to a printer or shares it. It uses th
 ### 4.12 Sync module
 Not a separate screen. It is Firestore real-time listeners in the app. Screens subscribe to products and stock, so any change from any device shows up everywhere. Firestore also keeps a local copy on the phone, so the app keeps working for a short time when the internet drops, and syncs when it returns.
 
-### 4.13 Workspace QR module
-The web app generates a QR code that holds the workspace ID. On first launch, the mobile app asks the user to scan this QR, which connects the phone to that workspace. Then the user logs in with their user ID and password. The QR holds no secret, so it is safe to share only with your own staff, and login is still protected by the password.
+### 4.13 Optional Workspace QR module
+The web app includes an optional Workspace QR screen for reference, though login and onboarding on both web and mobile no longer require scanning a Workspace QR or typing a Workspace ID.
 
 ## 5. Data Model (Firestore)
 
-Collections are kept simple, with the workspace ID on every document:
+Collections are kept simple, with the workspace ID on every workspace-scoped document:
 
-- `workspaces/{workspaceId}`: `name`, `ownerId`, `createdAt` (plus join QR version).
-- `users/{userId}`: `workspaceId`, `displayName`, `loginId`, `role`, `active`.
-- `roles/{roleId}`: `workspaceId`, `name`, list of permissions. Built-in roles are `superAdmin`, `admin`, and `employee`. Custom roles can be added.
+- `workspaces/{workspaceId}`: auto-generated `id`, `name`, `prefix`, `ownerId`, `allowNegativeStock`, `createdAt` (plus optional `joinCode` / `qrVersion`).
+- `users/{userId}`: `workspaceId` (`null` for `superAdmin`, string for workspace staff), `displayName`, `loginId` (globally unique), `roleId`, `roleName`, `permissions`, `active`.
+- `roles/{roleId}`: `workspaceId`, `name`, list of permissions. Workspace built-in roles are `admin`, `employeeFull`, and `employeeScanOnly`; `superAdmin` is platform-level. Custom roles can be added.
 - `products/{productId}`: `workspaceId`, `name`, `stock`, `unit`, `barcode`, `category`, `lowStockLevel`, `archived`, `updatedAt` (with price in `products/{productId}/private/pricing`).
 - `stockHistory/{entryId}`: `workspaceId`, `productId`, `userId`, `type` (`add`, `remove`, `bill`), `amount`, `stockBefore`, `stockAfter`, `billId` if any, `createdAt`.
 - `bills/{billId}`: `workspaceId`, `billNumber`, `createdBy`, `createdAt`, `customerName` if any, `lines` (`productId`, `name`, `price`, `quantity`), `tax` (kept empty/0 for future use), `total`.
@@ -161,16 +161,14 @@ The super admin can define custom roles by choosing any set of permissions.
 - Only admins and the super admin can create or edit products, and only the super admin can create admins.
 - History entries can be created but never edited or deleted.
 
-### 7.3 Login and the Workspace QR
+### 7.3 Login and Multi-Workspace Routing
 
-1. The super admin creates the workspace in the web app and opens the Workspace QR screen.
-2. A new staff member installs the mobile app and scans the workspace QR once. The app stores the workspace ID.
-3. The staff member enters the user ID and password that an admin created for them in the web app.
-4. The app loads the user's role and shows only the screens and fields allowed.
+1. A one-time script (`firebase/scripts/seed-super-admin.js`) creates the `superAdmin` account with Auth custom claims (`role: "superAdmin"`) and saves credentials locally in `.env` (never committed to Git). Public setup/sign-up is disabled.
+2. Super Admin logs in with User ID and password on web or mobile and lands on Workspace Management, where they create workspaces by name (auto-generated internal IDs), rename them, and open any workspace to manage its team, roles, and products.
+3. Admins and employees log in with their globally unique User ID (`<loginId>@inventory.local`) and password — no Workspace ID field or Workspace QR step — and route directly into their assigned workspace.
+4. Disabled users (`active == false`) are signed out and blocked by Firestore Security Rules.
 
-The QR is not a password. It only tells the app which workspace to join. If a QR is shared by mistake, the super admin can regenerate it, and the old one stops working. Admins can also disable a user instantly from the web app, which signs them out of every device.
-
-Because user creation by an admin needs a trusted server step, this uses one small Cloud Function on the Firebase free plan, or the Admin SDK in a tiny service. If Cloud Functions need a paid plan at the time of building, the fallback is for the super admin to create accounts through a secondary Firebase app instance in the web app.
+Because the project runs on the free Spark plan (without Cloud Functions), team members added in the web app are created through a secondary Firebase Auth instance (`secondaryAuth`). Firestore Security Rules verify custom claims (`request.auth.token.role == "superAdmin"`, plus optional `workspaceId` / `role` claims) with safe `users/{uid}` fallback for browser-created workspace staff, enforcing strict workspace isolation and allowing only the Super Admin to create workspaces and admins.
 
 ## 8. Barcode and Scanning Details
 

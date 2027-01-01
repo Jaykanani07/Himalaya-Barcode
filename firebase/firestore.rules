@@ -18,32 +18,48 @@ service cloud.firestore {
       return get(callerPath()).data;
     }
 
-    function isActiveMember(workspaceId) {
-      return callerExists()
-        && callerData().active == true
+    function isCallerActive() {
+      return callerExists() && callerData().active == true;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn()
+        && request.auth.token.role == "superAdmin"
+        && (!callerExists() || callerData().active == true);
+    }
+
+    function callerMatchesWorkspace(workspaceId) {
+      return (!("workspaceId" in request.auth.token)
+          || request.auth.token.workspaceId == null
+          || request.auth.token.workspaceId == workspaceId)
         && callerData().workspaceId == workspaceId;
     }
 
+    function callerMatchesRolePerm(perm) {
+      return (perm in callerData().permissions)
+        && (
+          !("role" in request.auth.token)
+          || request.auth.token.role == null
+          || request.auth.token.role == callerData().roleId
+        );
+    }
+
+    function isActiveMember(workspaceId) {
+      return workspaceId is string && (
+        isSuperAdmin()
+        || (isCallerActive() && callerMatchesWorkspace(workspaceId))
+      );
+    }
+
     function hasPerm(workspaceId, perm) {
-      return isActiveMember(workspaceId)
-        && (perm in callerData().permissions);
+      return workspaceId is string && (
+        isSuperAdmin()
+        || (isCallerActive() && callerMatchesWorkspace(workspaceId) && callerMatchesRolePerm(perm))
+      );
     }
 
     function workspaceDoc(workspaceId) {
       return get(/databases/$(database)/documents/workspaces/$(workspaceId)).data;
-    }
-
-    function workspaceAfterDoc(workspaceId) {
-      return getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data;
-    }
-
-    function isWorkspaceOwnerSetup(workspaceId) {
-      return isSignedIn()
-        && (
-          (exists(/databases/$(database)/documents/workspaces/$(workspaceId))
-            && workspaceDoc(workspaceId).ownerId == request.auth.uid)
-          || workspaceAfterDoc(workspaceId).ownerId == request.auth.uid
-        );
     }
 
     function isPrivilegedUserPayload(data) {
@@ -53,14 +69,14 @@ service cloud.firestore {
         || data.roleId == "admin";
     }
 
-    // Workspaces
+    // Workspaces (only Super Admin can create, rename, or list all)
     match /workspaces/{workspaceId} {
       allow read: if isSignedIn() && (
-        resource.data.ownerId == request.auth.uid
+        isSuperAdmin()
         || isActiveMember(workspaceId)
       );
 
-      allow create: if isSignedIn()
+      allow create: if isSuperAdmin()
         && request.resource.data.id == workspaceId
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.name is string
@@ -71,10 +87,12 @@ service cloud.firestore {
         && request.resource.data.qrVersion >= 1
         && request.resource.data.allowNegativeStock is bool;
 
-      allow update: if hasPerm(workspaceId, "manage_admins")
+      allow update: if isSuperAdmin()
         && request.resource.data.id == resource.data.id
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.prefix == resource.data.prefix
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
         && request.resource.data.qrVersion is int
         && request.resource.data.qrVersion >= resource.data.qrVersion
         && request.resource.data.allowNegativeStock is bool;
@@ -86,32 +104,30 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isSignedIn() && (
         request.auth.uid == userId
-        || hasPerm(resource.data.workspaceId, "manage_employees")
-        || hasPerm(resource.data.workspaceId, "manage_admins")
-        || hasPerm(resource.data.workspaceId, "view_all_history")
+        || isSuperAdmin()
+        || (
+          resource.data.workspaceId is string
+          && (
+            hasPerm(resource.data.workspaceId, "manage_employees")
+            || hasPerm(resource.data.workspaceId, "manage_admins")
+            || hasPerm(resource.data.workspaceId, "view_all_history")
+          )
+        )
       );
 
-      // First-time super admin setup OR team member creation by admin/superAdmin
+      // Only Super Admin can create admins; workspace admins can create non-privileged employees only.
       allow create: if isSignedIn()
         && request.resource.data.id == userId
         && request.resource.data.workspaceId is string
+        && request.resource.data.workspaceId.size() > 0
         && request.resource.data.loginId is string
         && request.resource.data.displayName is string
         && request.resource.data.roleId is string
+        && request.resource.data.roleId != "superAdmin"
         && request.resource.data.permissions is list
         && request.resource.data.active is bool
         && (
-          // First-time owner bootstrap
-          (
-            userId == request.auth.uid
-            && !exists(/databases/$(database)/documents/users/$(userId))
-            && isWorkspaceOwnerSetup(request.resource.data.workspaceId)
-            && request.resource.data.roleId == "superAdmin"
-            && request.resource.data.active == true
-          )
-          // Super admin can create any role in their workspace
-          || hasPerm(request.resource.data.workspaceId, "manage_admins")
-          // Regular admin can create non-privileged employees only
+          isSuperAdmin()
           || (
             hasPerm(request.resource.data.workspaceId, "manage_employees")
             && !isPrivilegedUserPayload(request.resource.data)
@@ -121,10 +137,12 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && request.resource.data.id == resource.data.id
         && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.roleId != "superAdmin"
+        && resource.data.roleId != "superAdmin"
         && request.resource.data.permissions is list
         && request.resource.data.active is bool
         && (
-          hasPerm(resource.data.workspaceId, "manage_admins")
+          isSuperAdmin()
           || (
             hasPerm(resource.data.workspaceId, "manage_employees")
             && !isPrivilegedUserPayload(resource.data)
@@ -139,16 +157,12 @@ service cloud.firestore {
     match /roles/{roleId} {
       allow read: if isActiveMember(resource.data.workspaceId);
 
-      allow create: if isSignedIn()
+      allow create: if isSuperAdmin()
         && request.resource.data.id == roleId
         && request.resource.data.workspaceId is string
         && request.resource.data.name is string
         && request.resource.data.permissions is list
-        && request.resource.data.isBuiltIn is bool
-        && (
-          isWorkspaceOwnerSetup(request.resource.data.workspaceId)
-          || hasPerm(request.resource.data.workspaceId, "manage_admins")
-        );
+        && request.resource.data.isBuiltIn is bool;
 
       allow update: if hasPerm(resource.data.workspaceId, "manage_admins")
         && request.resource.data.id == resource.data.id
@@ -307,17 +321,12 @@ service cloud.firestore {
     match /counters/{workspaceId} {
       allow read: if isActiveMember(workspaceId);
 
-      allow create: if isSignedIn()
+      allow create: if isSuperAdmin()
         && request.resource.data.workspaceId == workspaceId
         && request.resource.data.nextBillNumber is int
         && request.resource.data.nextBillNumber >= 1
         && request.resource.data.nextBarcodeNumber is int
-        && request.resource.data.nextBarcodeNumber >= 1
-        && (
-          isWorkspaceOwnerSetup(workspaceId)
-          || hasPerm(workspaceId, "edit_product")
-          || hasPerm(workspaceId, "create_bill")
-        );
+        && request.resource.data.nextBarcodeNumber >= 1;
 
       allow update: if isActiveMember(workspaceId)
         && request.resource.data.workspaceId == resource.data.workspaceId

@@ -249,7 +249,7 @@ function ProductsContent() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700"
+            className="min-h-[48px] w-full rounded-xl bg-zinc-900 px-5 py-3 text-base font-semibold text-white transition-colors hover:bg-zinc-700 sm:w-auto"
           >
             {t("newProductButton")}
           </button>
@@ -269,21 +269,21 @@ function ProductsContent() {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-4 print:hidden">
+      <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between print:hidden">
         <input
           type="search"
           placeholder={t("searchProductsPlaceholder")}
           value={searchPrefix}
           onChange={(e) => handleSearchChange(e.target.value)}
-          className="w-full max-w-sm rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+          className="min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none sm:max-w-sm"
         />
 
-        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-700">
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-base font-medium text-zinc-700">
           <input
             type="checkbox"
             checked={showArchived}
             onChange={(e) => handleToggleArchived(e.target.checked)}
-            className="h-4 w-4 rounded border-zinc-300"
+            className="h-5 w-5 rounded border-zinc-300"
           />
           {t("showArchivedLabel")}
         </label>
@@ -343,11 +343,11 @@ function ProductsContent() {
                   <BarcodeSvg value={product.barcode} height={32} width={1.2} />
                 </div>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
                   <button
                     type="button"
                     onClick={() => handleQueueLabel(product)}
-                    className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                    className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700 hover:bg-zinc-100"
                   >
                     {t("addToPrintQueueButton")}
                   </button>
@@ -356,14 +356,14 @@ function ProductsContent() {
                       <button
                         type="button"
                         onClick={() => openEditModal(product)}
-                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                        className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700 hover:bg-zinc-100"
                       >
                         {t("editProductButton")}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleArchiveToggle(product)}
-                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                        className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700 hover:bg-zinc-100"
                       >
                         {product.archived
                           ? t("unarchiveProductButton")
@@ -377,7 +377,7 @@ function ProductsContent() {
           </div>
         )}
 
-        <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-4 text-xs text-zinc-600">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4 text-base text-zinc-600">
           <span>
             {t("pageLabel")} {cursorStack.length}
           </span>
@@ -386,7 +386,7 @@ function ProductsContent() {
               type="button"
               disabled={cursorStack.length <= 1}
               onClick={handlePrevPage}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
+              className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
             >
               {t("previousPageButton")}
             </button>
@@ -394,7 +394,7 @@ function ProductsContent() {
               type="button"
               disabled={!hasMore}
               onClick={handleNextPage}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
+              className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
             >
               {t("nextPageButton")}
             </button>

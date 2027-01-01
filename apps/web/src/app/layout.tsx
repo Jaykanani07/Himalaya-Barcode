@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { t } from "@himalaya/shared";
+import { APP_NAME } from "@himalaya/shared";
 import { Providers } from "@/components/Providers";
 import "./globals.css";
 
@@ -15,13 +15,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: t("appName"),
-  description: t("appName"),
+  title: APP_NAME,
+  description: APP_NAME,
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Himalaya",
+    title: APP_NAME,
   },
   icons: {
     icon: "/icons/icon-192.png",

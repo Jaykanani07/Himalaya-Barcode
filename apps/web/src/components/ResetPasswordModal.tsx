@@ -47,19 +47,19 @@ export function ResetPasswordModal({
           {t("resetPasswordTitle")} — {targetUser.displayName} (
           {targetUser.loginId})
         </h2>
-        <p className="mt-1.5 text-xs text-zinc-600">{t("resetPasswordNote")}</p>
+        <p className="mt-1.5 text-sm text-zinc-600">{t("resetPasswordNote")}</p>
 
         {localError ? (
-          <p className="mt-3 rounded bg-red-50 px-3 py-2 text-xs text-red-700">
+          <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-base text-red-700">
             {localError}
           </p>
         ) : null}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
             <label
               htmlFor="currentPwd"
-              className="block text-xs font-medium text-zinc-700"
+              className="block text-base font-medium text-zinc-700"
             >
               {t("currentPasswordLabel")}
             </label>
@@ -68,14 +68,14 @@ export function ResetPasswordModal({
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+              className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="newPwd"
-              className="block text-xs font-medium text-zinc-700"
+              className="block text-base font-medium text-zinc-700"
             >
               {t("newPasswordLabel")}
             </label>
@@ -85,22 +85,22 @@ export function ResetPasswordModal({
               placeholder={t("passwordPlaceholder")}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+              className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+              className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2.5 text-base font-medium text-zinc-700 hover:bg-zinc-100"
             >
               {t("cancelButton")}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
+              className="min-h-[44px] rounded-xl bg-zinc-900 px-5 py-2.5 text-base font-semibold text-white hover:bg-zinc-700 disabled:opacity-50"
             >
               {saving ? t("savingButton") : t("savePasswordButton")}
             </button>

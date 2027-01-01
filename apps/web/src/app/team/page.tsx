@@ -190,7 +190,6 @@ function TeamContent() {
     try {
       const clients = getWebFirebaseClients();
       await resetTeamMemberPassword(clients, {
-        workspaceId: workspace.id,
         loginId: resetTarget.loginId,
         currentPassword,
         newPassword,
@@ -231,7 +230,7 @@ function TeamContent() {
         </h2>
         <form
           onSubmit={handleAddUser}
-          className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+          className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2"
         >
           <div>
             <label
@@ -246,14 +245,14 @@ function TeamContent() {
               placeholder={t("displayNamePlaceholder")}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+              className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="teamLoginId"
-              className="block text-xs font-medium text-zinc-700"
+              className="block text-base font-medium text-zinc-700"
             >
               {t("userIdLabel")}
             </label>
@@ -263,14 +262,14 @@ function TeamContent() {
               placeholder={t("userIdPlaceholder")}
               value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+              className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="teamPassword"
-              className="block text-xs font-medium text-zinc-700"
+              className="block text-base font-medium text-zinc-700"
             >
               {t("passwordLabel")}
             </label>
@@ -280,14 +279,14 @@ function TeamContent() {
               placeholder={t("passwordPlaceholder")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+              className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="teamRole"
-              className="block text-xs font-medium text-zinc-700"
+              className="block text-base font-medium text-zinc-700"
             >
               {t("roleLabel")}
             </label>
@@ -295,7 +294,7 @@ function TeamContent() {
               id="teamRole"
               value={effectiveRoleId}
               onChange={(e) => setSelectedRoleId(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+              className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
             >
               {assignableRoles.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -305,11 +304,11 @@ function TeamContent() {
             </select>
           </div>
 
-          <div className="flex items-end">
+          <div className="sm:col-span-2">
             <button
               type="submit"
               disabled={submitting || assignableRoles.length === 0}
-              className="w-full rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50"
+              className="min-h-[48px] w-full rounded-xl bg-zinc-900 px-5 py-3 text-base font-semibold text-white transition-colors hover:bg-zinc-700 disabled:opacity-50 sm:w-auto"
             >
               {submitting ? t("addingUserButton") : t("addUserButton")}
             </button>
@@ -368,14 +367,14 @@ function TeamContent() {
                   </div>
 
                   {editable ? (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                       <select
                         aria-label={t("changeRoleLabel")}
                         value={matchingRoleDoc?.id ?? ""}
                         onChange={(e) =>
                           void handleRoleChange(member, e.target.value)
                         }
-                        className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
                       >
                         {assignableRoles.map((r) => (
                           <option key={r.id} value={r.id}>
@@ -387,7 +386,7 @@ function TeamContent() {
                       <button
                         type="button"
                         onClick={() => setResetTarget(member)}
-                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                        className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700 hover:bg-zinc-100"
                       >
                         {t("resetPasswordButton")}
                       </button>
@@ -395,7 +394,7 @@ function TeamContent() {
                       <button
                         type="button"
                         onClick={() => void handleToggleActive(member)}
-                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                        className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700 hover:bg-zinc-100"
                       >
                         {member.active
                           ? t("disableButton")

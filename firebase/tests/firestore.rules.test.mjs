@@ -98,9 +98,9 @@ async function seedBaseData() {
     const users = [
       {
         id: UID_SUPER,
-        workspaceId: WS_A,
-        displayName: "Owner",
-        loginId: "owner",
+        workspaceId: null,
+        displayName: "Platform Super Admin",
+        loginId: "superadmin",
         roleId: "superAdmin",
         roleName: "Super Admin",
         permissions: PERMS_SUPER,
@@ -154,11 +154,11 @@ async function seedBaseData() {
       {
         id: UID_OTHER_WS,
         workspaceId: WS_B,
-        displayName: "Other Owner",
+        displayName: "Other Admin",
         loginId: "other",
-        roleId: "superAdmin",
-        roleName: "Super Admin",
-        permissions: PERMS_SUPER,
+        roleId: "admin",
+        roleName: "Admin",
+        permissions: PERMS_ADMIN,
         active: true,
         createdAt: "2027-01-01T00:00:00.000Z",
       },
@@ -273,8 +273,19 @@ describe("Firestore Security Rules", () => {
     );
   });
 
-  it("enforces workspace isolation and blocks disabled users", async () => {
-    const otherDb = testEnv.authenticatedContext(UID_OTHER_WS).firestore();
+  it("enforces workspace isolation, custom claims, and blocks disabled users", async () => {
+    // Super Admin with custom claim can access multiple workspaces
+    const superDb = testEnv
+      .authenticatedContext(UID_SUPER, { role: "superAdmin" })
+      .firestore();
+    await assertSucceeds(getDoc(doc(superDb, "workspaces", WS_A)));
+    await assertSucceeds(getDoc(doc(superDb, "workspaces", WS_B)));
+    await assertSucceeds(getDoc(doc(superDb, "products", "prod-b1")));
+
+    // Admin in Workspace B (with custom claims) is blocked from Workspace A
+    const otherDb = testEnv
+      .authenticatedContext(UID_OTHER_WS, { role: "admin", workspaceId: WS_B })
+      .firestore();
     await assertFails(getDoc(doc(otherDb, "workspaces", WS_A)));
     await assertFails(getDoc(doc(otherDb, "products", "prod-a1")));
     await assertFails(
@@ -282,8 +293,33 @@ describe("Firestore Security Rules", () => {
     );
     await assertFails(getDoc(doc(otherDb, "stockHistory", "hist-emp-1")));
 
+    // Employee blocked from admin actions (creating users, editing products)
+    const empDb = testEnv
+      .authenticatedContext(UID_EMP_FULL, {
+        role: "employeeFull",
+        workspaceId: WS_A,
+      })
+      .firestore();
+    await assertFails(
+      setDoc(doc(empDb, "users", "uid-emp-rogue"), {
+        id: "uid-emp-rogue",
+        workspaceId: WS_A,
+        displayName: "Rogue",
+        loginId: "rogue2",
+        roleId: "employeeScanOnly",
+        roleName: "Employee (Scan Only)",
+        permissions: PERMS_EMP_SCAN,
+        active: true,
+        createdAt: "2027-01-01T00:00:00.000Z",
+      })
+    );
+
+    // Disabled user is blocked even with valid claims
     const disabledDb = testEnv
-      .authenticatedContext(UID_EMP_DISABLED)
+      .authenticatedContext(UID_EMP_DISABLED, {
+        role: "employeeFull",
+        workspaceId: WS_A,
+      })
       .firestore();
     await assertFails(getDoc(doc(disabledDb, "products", "prod-a1")));
     await assertFails(
@@ -291,59 +327,75 @@ describe("Firestore Security Rules", () => {
     );
   });
 
-  it("allows first-time super admin workspace bootstrap and blocks self-signup into existing workspace", async () => {
-    const freshUid = "uid-fresh-owner";
-    const freshDb = testEnv.authenticatedContext(freshUid).firestore();
+  it("allows only superAdmin with custom claim to create workspaces and blocks public setup", async () => {
+    const superDb = testEnv
+      .authenticatedContext(UID_SUPER, { role: "superAdmin" })
+      .firestore();
 
-    const batch = writeBatch(freshDb);
-    batch.set(doc(freshDb, "workspaces", "ws-new"), {
+    const batch = writeBatch(superDb);
+    batch.set(doc(superDb, "workspaces", "ws-new"), {
       id: "ws-new",
-      name: "Fresh Shop",
-      prefix: "FRS",
-      ownerId: freshUid,
-      joinCode: "FRESH1",
+      name: "Himalaya",
+      prefix: "HIM",
+      ownerId: UID_SUPER,
+      joinCode: "HIM-0001",
       qrVersion: 1,
       allowNegativeStock: false,
       createdAt: "2027-01-01T00:00:00.000Z",
     });
-    batch.set(doc(freshDb, "users", freshUid), {
-      id: freshUid,
-      workspaceId: "ws-new",
-      displayName: "Fresh Owner",
-      loginId: "owner",
-      roleId: "superAdmin",
-      roleName: "Super Admin",
-      permissions: PERMS_SUPER,
-      active: true,
-      createdAt: "2027-01-01T00:00:00.000Z",
-    });
-    batch.set(doc(freshDb, "counters", "ws-new"), {
+    batch.set(doc(superDb, "counters", "ws-new"), {
       workspaceId: "ws-new",
       nextBillNumber: 1,
       nextBarcodeNumber: 1,
     });
     await assertSucceeds(batch.commit());
 
-    const rogueDb = testEnv.authenticatedContext("uid-rogue").firestore();
+    // Public/non-superAdmin user cannot create a workspace or bootstrap superAdmin
+    const freshUid = "uid-fresh-rogue";
+    const freshDb = testEnv.authenticatedContext(freshUid).firestore();
     await assertFails(
-      setDoc(doc(rogueDb, "users", "uid-rogue"), {
-        id: "uid-rogue",
-        workspaceId: WS_A,
-        displayName: "Rogue",
-        loginId: "rogue",
-        roleId: "superAdmin",
-        roleName: "Super Admin",
-        permissions: PERMS_SUPER,
-        active: true,
+      setDoc(doc(freshDb, "workspaces", "ws-rogue"), {
+        id: "ws-rogue",
+        name: "Rogue Shop",
+        prefix: "ROG",
+        ownerId: freshUid,
+        joinCode: "ROG1",
+        qrVersion: 1,
+        allowNegativeStock: false,
+        createdAt: "2027-01-01T00:00:00.000Z",
+      })
+    );
+
+    const adminDb = testEnv
+      .authenticatedContext(UID_ADMIN, { role: "admin", workspaceId: WS_A })
+      .firestore();
+    await assertFails(
+      setDoc(doc(adminDb, "workspaces", "ws-admin-created"), {
+        id: "ws-admin-created",
+        name: "Admin Shop",
+        prefix: "ADM",
+        ownerId: UID_ADMIN,
+        joinCode: "ADM1",
+        qrVersion: 1,
+        allowNegativeStock: false,
         createdAt: "2027-01-01T00:00:00.000Z",
       })
     );
   });
 
   it("enforces team hierarchy: superAdmin creates admins, admin creates employees only", async () => {
-    const superDb = testEnv.authenticatedContext(UID_SUPER).firestore();
-    const adminDb = testEnv.authenticatedContext(UID_ADMIN).firestore();
-    const empDb = testEnv.authenticatedContext(UID_EMP_FULL).firestore();
+    const superDb = testEnv
+      .authenticatedContext(UID_SUPER, { role: "superAdmin" })
+      .firestore();
+    const adminDb = testEnv
+      .authenticatedContext(UID_ADMIN, { role: "admin", workspaceId: WS_A })
+      .firestore();
+    const empDb = testEnv
+      .authenticatedContext(UID_EMP_FULL, {
+        role: "employeeFull",
+        workspaceId: WS_A,
+      })
+      .firestore();
 
     await assertSucceeds(
       setDoc(doc(superDb, "users", "uid-admin-2"), {
@@ -489,7 +541,9 @@ describe("Firestore Security Rules", () => {
   it("requires atomic stockHistory on stock changes, enforces amounts, and blocks negative stock unless allowed", async () => {
     const empDb = testEnv.authenticatedContext(UID_EMP_FULL).firestore();
     const scanDb = testEnv.authenticatedContext(UID_EMP_SCAN).firestore();
-    const superDb = testEnv.authenticatedContext(UID_SUPER).firestore();
+    const superDb = testEnv
+      .authenticatedContext(UID_SUPER, { role: "superAdmin" })
+      .firestore();
 
     // Allowed: atomic increment + stockHistory entry
     const addBatch = writeBatch(empDb);
@@ -607,7 +661,9 @@ describe("Firestore Security Rules", () => {
   });
 
   it("enforces create-only stockHistory and role-scoped history reads", async () => {
-    const superDb = testEnv.authenticatedContext(UID_SUPER).firestore();
+    const superDb = testEnv
+      .authenticatedContext(UID_SUPER, { role: "superAdmin" })
+      .firestore();
     const adminDb = testEnv.authenticatedContext(UID_ADMIN).firestore();
     const empDb = testEnv.authenticatedContext(UID_EMP_FULL).firestore();
     const scanDb = testEnv.authenticatedContext(UID_EMP_SCAN).firestore();

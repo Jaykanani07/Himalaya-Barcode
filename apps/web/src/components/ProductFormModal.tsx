@@ -91,16 +91,16 @@ export function ProductFormModal({
         </h2>
 
         {localError ? (
-          <p className="mt-3 rounded bg-red-50 px-3 py-2 text-xs text-red-700">
+          <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-base text-red-700">
             {localError}
           </p>
         ) : null}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
             <label
               htmlFor="prodName"
-              className="block text-xs font-medium text-zinc-700"
+              className="block text-base font-medium text-zinc-700"
             >
               {t("productNameLabel")}
             </label>
@@ -110,15 +110,15 @@ export function ProductFormModal({
               placeholder={t("productNamePlaceholder")}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+              className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="prodPrice"
-                className="block text-xs font-medium text-zinc-700"
+                className="block text-base font-medium text-zinc-700"
               >
                 {t("productPriceLabel")}
               </label>
@@ -130,14 +130,14 @@ export function ProductFormModal({
                 placeholder={t("productPricePlaceholder")}
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="prodUnit"
-                className="block text-xs font-medium text-zinc-700"
+                className="block text-base font-medium text-zinc-700"
               >
                 {t("productUnitLabel")}
               </label>
@@ -147,16 +147,16 @@ export function ProductFormModal({
                 placeholder={t("productUnitPlaceholder")}
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="prodCategory"
-                className="block text-xs font-medium text-zinc-700"
+                className="block text-base font-medium text-zinc-700"
               >
                 {t("productCategoryLabel")}
               </label>
@@ -166,14 +166,14 @@ export function ProductFormModal({
                 placeholder={t("productCategoryPlaceholder")}
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="prodLowStock"
-                className="block text-xs font-medium text-zinc-700"
+                className="block text-base font-medium text-zinc-700"
               >
                 {t("productLowStockLabel")}
               </label>
@@ -183,7 +183,7 @@ export function ProductFormModal({
                 min="0"
                 value={lowStockLevel}
                 onChange={(e) => setLowStockLevel(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
               />
             </div>
           </div>
@@ -191,7 +191,7 @@ export function ProductFormModal({
           <div>
             <label
               htmlFor="prodBarcode"
-              className="block text-xs font-medium text-zinc-700"
+              className="block text-base font-medium text-zinc-700"
             >
               {t("productBarcodeLabel")}
             </label>
@@ -202,10 +202,10 @@ export function ProductFormModal({
               placeholder={t("productBarcodePlaceholder")}
               value={barcode}
               onChange={(e) => setBarcode(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 font-mono text-sm disabled:bg-zinc-100 disabled:text-zinc-500"
+              className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 font-mono text-base disabled:bg-zinc-100 disabled:text-zinc-500"
             />
             {editingProduct ? (
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-sm text-zinc-500">
                 {t("productBarcodeReadOnlyHint")}
               </p>
             ) : null}
@@ -215,7 +215,7 @@ export function ProductFormModal({
             <div>
               <label
                 htmlFor="prodInitialStock"
-                className="block text-xs font-medium text-zinc-700"
+                className="block text-base font-medium text-zinc-700"
               >
                 {t("productInitialStockLabel")}
               </label>
@@ -225,23 +225,23 @@ export function ProductFormModal({
                 min="0"
                 value={initialStock}
                 onChange={(e) => setInitialStock(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
               />
             </div>
           ) : null}
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+              className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2.5 text-base font-medium text-zinc-700 hover:bg-zinc-100"
             >
               {t("cancelButton")}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
+              className="min-h-[44px] rounded-xl bg-zinc-900 px-5 py-2.5 text-base font-semibold text-white hover:bg-zinc-700 disabled:opacity-50"
             >
               {saving
                 ? t("savingProductButton")

@@ -11,12 +11,11 @@ import {
 } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import {
+  isSuperAdminUser,
+  listWorkspaces,
   loadSessionForAuthUser,
-  normalizeWorkspaceId,
-  setupWorkspaceAndSuperAdmin,
-  signInWithWorkspaceId,
+  signInWithUserId,
   signOutSession,
-  type SetupWorkspaceParams,
   type SignInParams,
   type User,
   type Workspace,
@@ -24,18 +23,20 @@ import {
 import { getWebFirebaseClients } from "@/lib/firebase";
 import { mapAuthError } from "@/lib/authErrors";
 
-const LAST_WORKSPACE_KEY = "himalaya_last_workspace_id";
+const SELECTED_WORKSPACE_STORAGE_KEY = "inventory_selected_workspace_id";
 
 interface AuthContextValue {
   user: User | null;
   workspace: Workspace | null;
+  workspaces: Workspace[];
+  isSuperAdmin: boolean;
   loading: boolean;
   error: string | null;
-  lastWorkspaceId: string;
   clearError: () => void;
   signIn: (params: SignInParams) => Promise<boolean>;
-  setupWorkspace: (params: SetupWorkspaceParams) => Promise<boolean>;
   signOut: () => Promise<void>;
+  selectWorkspace: (ws: Workspace | null) => void;
+  refreshWorkspaces: () => Promise<Workspace[]>;
   updateWorkspaceState: (patch: Partial<Workspace>) => void;
 }
 
@@ -44,12 +45,32 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [lastWorkspaceId, setLastWorkspaceId] = useState<string>("");
 
-  // Prevents onAuthStateChanged from reading Firestore mid-bootstrap before the writeBatch commits.
   const authOpInFlightRef = useRef(false);
+
+  const restoreSuperAdminWorkspaces = useCallback(async () => {
+    const clients = getWebFirebaseClients();
+    const list = await listWorkspaces(clients);
+    setWorkspaces(list);
+
+    let savedId: string | null = null;
+    try {
+      savedId = window.sessionStorage.getItem(SELECTED_WORKSPACE_STORAGE_KEY);
+    } catch {
+      savedId = null;
+    }
+
+    if (savedId) {
+      const matched = list.find((w) => w.id === savedId) ?? null;
+      setWorkspace(matched);
+    } else {
+      setWorkspace(null);
+    }
+    return list;
+  }, []);
 
   useEffect(() => {
     const clients = getWebFirebaseClients();
@@ -59,14 +80,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (!authUser) {
-        try {
-          const saved = window.localStorage.getItem(LAST_WORKSPACE_KEY) ?? "";
-          setLastWorkspaceId(saved);
-        } catch {
-          // Ignore storage access errors in restricted contexts
-        }
         setUser(null);
         setWorkspace(null);
+        setWorkspaces([]);
         setLoading(false);
         return;
       }
@@ -74,25 +90,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       try {
         const session = await loadSessionForAuthUser(clients, authUser);
-        if (session) {
-          setUser(session.user);
-          setWorkspace(session.workspace);
-          setLastWorkspaceId(session.workspace.id);
-          try {
-            window.localStorage.setItem(
-              LAST_WORKSPACE_KEY,
-              session.workspace.id
-            );
-          } catch {
-            // Ignore
-          }
-        } else {
+        if (!session) {
           setUser(null);
           setWorkspace(null);
+          setWorkspaces([]);
+        } else if (isSuperAdminUser(session.user)) {
+          setUser(session.user);
+          await restoreSuperAdminWorkspaces();
+        } else {
+          setUser(session.user);
+          setWorkspace(session.workspace);
+          setWorkspaces(session.workspace ? [session.workspace] : []);
         }
       } catch (err) {
         setUser(null);
         setWorkspace(null);
+        setWorkspaces([]);
         setError(mapAuthError(err));
       } finally {
         setLoading(false);
@@ -100,60 +113,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [restoreSuperAdminWorkspaces]);
 
   const clearError = useCallback(() => setError(null), []);
 
-  const signIn = useCallback(async (params: SignInParams): Promise<boolean> => {
-    setError(null);
-    setLoading(true);
-    authOpInFlightRef.current = true;
-    try {
-      const clients = getWebFirebaseClients();
-      const session = await signInWithWorkspaceId(clients, params);
-      setUser(session.user);
-      setWorkspace(session.workspace);
-      const cleanId = normalizeWorkspaceId(session.workspace.id);
-      setLastWorkspaceId(cleanId);
-      try {
-        window.localStorage.setItem(LAST_WORKSPACE_KEY, cleanId);
-      } catch {
-        // Ignore
-      }
-      return true;
-    } catch (err) {
-      setError(mapAuthError(err));
-      setUser(null);
-      setWorkspace(null);
-      return false;
-    } finally {
-      authOpInFlightRef.current = false;
-      setLoading(false);
-    }
-  }, []);
-
-  const setupWorkspace = useCallback(
-    async (params: SetupWorkspaceParams): Promise<boolean> => {
+  const signIn = useCallback(
+    async (params: SignInParams): Promise<boolean> => {
       setError(null);
       setLoading(true);
       authOpInFlightRef.current = true;
       try {
         const clients = getWebFirebaseClients();
-        const session = await setupWorkspaceAndSuperAdmin(clients, params);
+        const session = await signInWithUserId(clients, params);
         setUser(session.user);
-        setWorkspace(session.workspace);
-        const cleanId = normalizeWorkspaceId(session.workspace.id);
-        setLastWorkspaceId(cleanId);
-        try {
-          window.localStorage.setItem(LAST_WORKSPACE_KEY, cleanId);
-        } catch {
-          // Ignore
+        if (isSuperAdminUser(session.user)) {
+          try {
+            window.sessionStorage.removeItem(SELECTED_WORKSPACE_STORAGE_KEY);
+          } catch {
+            // Ignore
+          }
+          const list = await listWorkspaces(clients);
+          setWorkspaces(list);
+          setWorkspace(null);
+        } else {
+          setWorkspace(session.workspace);
+          setWorkspaces(session.workspace ? [session.workspace] : []);
         }
         return true;
       } catch (err) {
         setError(mapAuthError(err));
         setUser(null);
         setWorkspace(null);
+        setWorkspaces([]);
         return false;
       } finally {
         authOpInFlightRef.current = false;
@@ -167,12 +158,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     const clients = getWebFirebaseClients();
     await signOutSession(clients);
+    try {
+      window.sessionStorage.removeItem(SELECTED_WORKSPACE_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
     setUser(null);
     setWorkspace(null);
+    setWorkspaces([]);
+  }, []);
+
+  const selectWorkspace = useCallback((ws: Workspace | null) => {
+    setWorkspace(ws);
+    try {
+      if (ws) {
+        window.sessionStorage.setItem(SELECTED_WORKSPACE_STORAGE_KEY, ws.id);
+      } else {
+        window.sessionStorage.removeItem(SELECTED_WORKSPACE_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const refreshWorkspaces = useCallback(async (): Promise<Workspace[]> => {
+    const clients = getWebFirebaseClients();
+    const list = await listWorkspaces(clients);
+    setWorkspaces(list);
+    setWorkspace((prev) =>
+      prev ? list.find((w) => w.id === prev.id) ?? null : null
+    );
+    return list;
   }, []);
 
   const updateWorkspaceState = useCallback((patch: Partial<Workspace>) => {
-    setWorkspace((prev) => (prev ? { ...prev, ...patch } : prev));
+    setWorkspace((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, ...patch };
+      setWorkspaces((list) =>
+        list.map((w) => (w.id === prev.id ? updated : w))
+      );
+      return updated;
+    });
   }, []);
 
   return (
@@ -180,13 +207,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         workspace,
+        workspaces,
+        isSuperAdmin: isSuperAdminUser(user),
         loading,
         error,
-        lastWorkspaceId,
         clearError,
         signIn,
-        setupWorkspace,
         signOut,
+        selectWorkspace,
+        refreshWorkspaces,
         updateWorkspaceState,
       }}
     >

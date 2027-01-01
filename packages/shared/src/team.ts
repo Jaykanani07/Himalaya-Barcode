@@ -73,7 +73,7 @@ export async function createTeamMember(
     throw new Error("INVALID_TEAM_MEMBER_FIELDS");
   }
 
-  const email = loginIdToEmail(cleanLoginId, params.workspaceId);
+  const email = loginIdToEmail(cleanLoginId);
   const secondaryAuth = getSecondaryAuth(clients);
   const cred = await createUserWithEmailAndPassword(
     secondaryAuth,
@@ -83,12 +83,16 @@ export async function createTeamMember(
   const newUid = cred.user.uid;
   await signOut(secondaryAuth);
 
-  // Use role key suffix for built-in roles so Firestore Rules match roleId == "superAdmin" / "admin".
+  // Use role key suffix for built-in roles so Firestore Rules match roleId == "admin".
   const builtInPrefix = `${params.workspaceId}_`;
   const normalizedRoleId =
     params.role.isBuiltIn && params.role.id.startsWith(builtInPrefix)
       ? params.role.id.slice(builtInPrefix.length)
       : params.role.id;
+
+  if (normalizedRoleId === "superAdmin") {
+    throw new Error("INVALID_TEAM_MEMBER_FIELDS");
+  }
 
   const now = new Date().toISOString();
   const newUser: User = {
@@ -146,7 +150,6 @@ export async function updateTeamMemberRole(
 export async function resetTeamMemberPassword(
   clients: FirebaseClients,
   params: {
-    workspaceId: string;
     loginId: string;
     currentPassword: string;
     newPassword: string;
@@ -155,7 +158,7 @@ export async function resetTeamMemberPassword(
   if (params.newPassword.length < 6) {
     throw new Error("auth/weak-password");
   }
-  const email = loginIdToEmail(params.loginId, params.workspaceId);
+  const email = loginIdToEmail(params.loginId);
   const secondaryAuth = getSecondaryAuth(clients);
   const cred = await signInWithEmailAndPassword(
     secondaryAuth,
