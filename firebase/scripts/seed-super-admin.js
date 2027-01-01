@@ -4,7 +4,9 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const dotenv = require("dotenv");
-const admin = require("firebase-admin");
+const { cert, applicationDefault, getApps, initializeApp } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore } = require("firebase-admin/firestore");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const DEFAULT_ENV_PATH = path.join(REPO_ROOT, ".env");
@@ -154,8 +156,8 @@ function initAdminApp(useEmulator) {
   if (useEmulator) {
     process.env.FIREBASE_AUTH_EMULATOR_HOST ||= "127.0.0.1:9099";
     process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8080";
-    if (!admin.apps.length) {
-      admin.initializeApp({ projectId });
+    if (!getApps().length) {
+      initializeApp({ projectId });
     }
     return {
       mode: "emulator",
@@ -166,18 +168,18 @@ function initAdminApp(useEmulator) {
   }
 
   const serviceAccountPath = findServiceAccountPath();
-  if (!admin.apps.length) {
+  if (!getApps().length) {
     if (serviceAccountPath) {
       const serviceAccount = JSON.parse(
         fs.readFileSync(serviceAccountPath, "utf8")
       );
-      admin.initializeApp({
-        credential: admin.credential.cert(serviceAccount),
+      initializeApp({
+        credential: cert(serviceAccount),
         projectId: serviceAccount.project_id || projectId,
       });
     } else {
-      admin.initializeApp({
-        credential: admin.credential.applicationDefault(),
+      initializeApp({
+        credential: applicationDefault(),
         projectId,
       });
     }
@@ -202,8 +204,8 @@ async function seedSuperAdmin() {
   const { userId, password } = ensureSeedCredentials(envPath);
   const envInfo = initAdminApp(useEmulator);
 
-  const auth = admin.auth();
-  const db = admin.firestore();
+  const auth = getAuth();
+  const db = getFirestore();
   const email = `${userId}@${INTERNAL_AUTH_DOMAIN}`;
 
   console.log(

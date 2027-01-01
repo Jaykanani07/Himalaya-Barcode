@@ -93,15 +93,17 @@ export function ProtectedLayout({
 
   const bottomPrimaryHrefs = new Set(
     workspace
-      ? ["/", "/scan", "/products", "/billing"]
+      ? ["/", "/scan", "/billing"]
       : ["/workspaces"]
   );
   const mobilePrimaryItems = navItems
     .filter((item) => bottomPrimaryHrefs.has(item.href))
-    .slice(0, 4);
+    .slice(0, 3);
   const mobileMoreItems = navItems.filter(
     (item) => !mobilePrimaryItems.some((p) => p.href === item.href)
   );
+  const mobileShortLabel = (item: NavItem) =>
+    item.href === "/" ? "Home" : item.label;
 
   const isActive = (href: string) => {
     if (href === "/workspaces" && isWorkspacesHome) return true;
@@ -230,26 +232,26 @@ export function ProtectedLayout({
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white md:hidden print:hidden"
       >
-        <div className="flex items-stretch justify-around px-1 py-1.5">
+        <div className="flex items-stretch justify-around gap-1 px-2 py-2">
           {mobilePrimaryItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => setMenuOpen(false)}
-              className={`flex min-h-[48px] flex-1 items-center justify-center rounded-xl px-1 text-center text-sm font-semibold ${
+              className={`flex min-h-[48px] flex-1 items-center justify-center rounded-xl px-2 text-center text-base font-semibold ${
                 isActive(item.href)
                   ? "bg-zinc-900 text-white"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
-              {item.label}
+              {mobileShortLabel(item)}
             </Link>
           ))}
           {mobileMoreItems.length > 0 ? (
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
-              className={`flex min-h-[48px] flex-1 items-center justify-center rounded-xl px-1 text-center text-sm font-semibold ${
+              className={`flex min-h-[48px] flex-1 items-center justify-center rounded-xl px-2 text-center text-base font-semibold ${
                 menuOpen ? "bg-zinc-900 text-white" : "text-zinc-700"
               }`}
             >
