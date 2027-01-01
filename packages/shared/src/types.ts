@@ -50,6 +50,7 @@ export interface Product {
   category?: string;
   lowStockLevel?: number;
   archived: boolean;
+  lastHistoryId?: string;
   createdAt: TimestampValue;
   updatedAt: TimestampValue;
 }

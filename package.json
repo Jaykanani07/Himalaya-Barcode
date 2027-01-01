@@ -11,7 +11,10 @@
     "dev:mobile": "npm --workspace=apps/mobile run start",
     "build:web": "npm --workspace=apps/web run build",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present"
+    "lint": "npm run lint --workspaces --if-present",
+    "test:rules": "firebase emulators:exec --only firestore \"node --test firebase/tests/firestore.rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2"
   }
 }
-

@@ -1,15 +1,350 @@
 rules_version = '2';
 
-// Step 3 skeleton for local emulator verification ONLY.
-// Do NOT deploy these rules to production; Step 4 replaces them with strict workspace & role rules.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /workspaces/{workspaceId} {
-      allow read, write: if true;
+    function isSignedIn() {
+      return request.auth != null;
     }
+
+    function callerPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function callerExists() {
+      return isSignedIn() && exists(callerPath());
+    }
+
+    function callerData() {
+      return get(callerPath()).data;
+    }
+
+    function isActiveMember(workspaceId) {
+      return callerExists()
+        && callerData().active == true
+        && callerData().workspaceId == workspaceId;
+    }
+
+    function hasPerm(workspaceId, perm) {
+      return isActiveMember(workspaceId)
+        && (perm in callerData().permissions);
+    }
+
+    function workspaceDoc(workspaceId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId)).data;
+    }
+
+    function workspaceAfterDoc(workspaceId) {
+      return getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data;
+    }
+
+    function isWorkspaceOwnerSetup(workspaceId) {
+      return isSignedIn()
+        && (
+          (exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+            && workspaceDoc(workspaceId).ownerId == request.auth.uid)
+          || workspaceAfterDoc(workspaceId).ownerId == request.auth.uid
+        );
+    }
+
+    function isPrivilegedUserPayload(data) {
+      return ("manage_admins" in data.permissions)
+        || ("manage_employees" in data.permissions)
+        || data.roleId == "superAdmin"
+        || data.roleId == "admin";
+    }
+
+    // Workspaces
+    match /workspaces/{workspaceId} {
+      allow read: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid
+        || isActiveMember(workspaceId)
+      );
+
+      allow create: if isSignedIn()
+        && request.resource.data.id == workspaceId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.prefix is string
+        && request.resource.data.prefix.size() > 0
+        && request.resource.data.qrVersion is int
+        && request.resource.data.qrVersion >= 1
+        && request.resource.data.allowNegativeStock is bool;
+
+      allow update: if hasPerm(workspaceId, "manage_admins")
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.prefix == resource.data.prefix
+        && request.resource.data.qrVersion is int
+        && request.resource.data.qrVersion >= resource.data.qrVersion
+        && request.resource.data.allowNegativeStock is bool;
+
+      allow delete: if false;
+    }
+
+    // Users
+    match /users/{userId} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == userId
+        || hasPerm(resource.data.workspaceId, "manage_employees")
+        || hasPerm(resource.data.workspaceId, "manage_admins")
+        || hasPerm(resource.data.workspaceId, "view_all_history")
+      );
+
+      // First-time super admin setup OR team member creation by admin/superAdmin
+      allow create: if isSignedIn()
+        && request.resource.data.id == userId
+        && request.resource.data.workspaceId is string
+        && request.resource.data.loginId is string
+        && request.resource.data.displayName is string
+        && request.resource.data.roleId is string
+        && request.resource.data.permissions is list
+        && request.resource.data.active is bool
+        && (
+          // First-time owner bootstrap
+          (
+            userId == request.auth.uid
+            && !exists(/databases/$(database)/documents/users/$(userId))
+            && isWorkspaceOwnerSetup(request.resource.data.workspaceId)
+            && request.resource.data.roleId == "superAdmin"
+            && request.resource.data.active == true
+          )
+          // Super admin can create any role in their workspace
+          || hasPerm(request.resource.data.workspaceId, "manage_admins")
+          // Regular admin can create non-privileged employees only
+          || (
+            hasPerm(request.resource.data.workspaceId, "manage_employees")
+            && !isPrivilegedUserPayload(request.resource.data)
+          )
+        );
+
+      allow update: if isSignedIn()
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.permissions is list
+        && request.resource.data.active is bool
+        && (
+          hasPerm(resource.data.workspaceId, "manage_admins")
+          || (
+            hasPerm(resource.data.workspaceId, "manage_employees")
+            && !isPrivilegedUserPayload(resource.data)
+            && !isPrivilegedUserPayload(request.resource.data)
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Roles
+    match /roles/{roleId} {
+      allow read: if isActiveMember(resource.data.workspaceId);
+
+      allow create: if isSignedIn()
+        && request.resource.data.id == roleId
+        && request.resource.data.workspaceId is string
+        && request.resource.data.name is string
+        && request.resource.data.permissions is list
+        && request.resource.data.isBuiltIn is bool
+        && (
+          isWorkspaceOwnerSetup(request.resource.data.workspaceId)
+          || hasPerm(request.resource.data.workspaceId, "manage_admins")
+        );
+
+      allow update: if hasPerm(resource.data.workspaceId, "manage_admins")
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.permissions is list;
+
+      allow delete: if hasPerm(resource.data.workspaceId, "manage_admins")
+        && resource.data.isBuiltIn == false;
+    }
+
+    // Products (stock is public within workspace; price is isolated in private/pricing)
+    match /products/{productId} {
+      allow read: if hasPerm(resource.data.workspaceId, "scan_product");
+
+      allow create: if hasPerm(request.resource.data.workspaceId, "edit_product")
+        && request.resource.data.id == productId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.barcode is string
+        && request.resource.data.barcode.size() > 0
+        && request.resource.data.unit is string
+        && request.resource.data.archived is bool
+        && request.resource.data.stock is number
+        && request.resource.data.stock >= 0
+        && !("price" in request.resource.data);
+
+      allow update: if isActiveMember(resource.data.workspaceId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.barcode == resource.data.barcode
+        && !("price" in request.resource.data)
+        && (
+          // Case 1: Metadata edit / archive without changing stock
+          (
+            hasPerm(resource.data.workspaceId, "edit_product")
+            && request.resource.data.stock == resource.data.stock
+            && request.resource.data.get("lastHistoryId", "") == resource.data.get("lastHistoryId", "")
+          )
+          // Case 2: Atomic stock change paired with a matching stockHistory entry
+          || isValidStockUpdate(productId, resource.data, request.resource.data)
+        );
+
+      allow delete: if false;
+
+      // Private pricing subdocument: only readable with view_price, writable with edit_product
+      match /private/pricing {
+        allow read: if (
+          resource != null && hasPerm(resource.data.workspaceId, "view_price")
+        ) || (
+          resource == null
+          && exists(/databases/$(database)/documents/products/$(productId))
+          && hasPerm(
+            get(/databases/$(database)/documents/products/$(productId)).data.workspaceId,
+            "view_price"
+          )
+        );
+
+        allow create, update: if hasPerm(request.resource.data.workspaceId, "edit_product")
+          && request.resource.data.price is number
+          && request.resource.data.price >= 0
+          && (
+            (exists(/databases/$(database)/documents/products/$(productId))
+              && get(/databases/$(database)/documents/products/$(productId)).data.workspaceId == request.resource.data.workspaceId)
+            || getAfter(/databases/$(database)/documents/products/$(productId)).data.workspaceId == request.resource.data.workspaceId
+          );
+
+        allow delete: if false;
+      }
+    }
+
+    function isValidStockUpdate(productId, oldData, newData) {
+      let wsId = oldData.workspaceId;
+      let delta = newData.stock - oldData.stock;
+      let absDelta = delta >= 0 ? delta : -delta;
+      let histId = newData.lastHistoryId;
+      let histPath = /databases/$(database)/documents/stockHistory/$(histId);
+      let hist = getAfter(histPath).data;
+
+      return newData.stock is number
+        && newData.diff(oldData).affectedKeys().hasOnly(["stock", "lastHistoryId", "updatedAt"])
+        && delta != 0
+        && absDelta <= 100000
+        && (newData.stock >= 0 || workspaceDoc(wsId).allowNegativeStock == true)
+        && histId is string
+        && histId.size() > 0
+        && histId != oldData.get("lastHistoryId", "")
+        && !exists(histPath)
+        && existsAfter(histPath)
+        && hist.workspaceId == wsId
+        && hist.productId == productId
+        && hist.userId == request.auth.uid
+        && hist.amount == absDelta
+        && (
+          (delta > 0 && hist.type == "add" && hasPerm(wsId, "add_stock"))
+          || (delta < 0 && hist.type == "remove" && hasPerm(wsId, "remove_stock"))
+          || (delta < 0 && hist.type == "bill" && hasPerm(wsId, "create_bill"))
+        );
+    }
+
+    // Stock history: create-only, bound to a matching product update
+    match /stockHistory/{entryId} {
+      allow read: if hasPerm(resource.data.workspaceId, "view_all_history")
+        || (
+          hasPerm(resource.data.workspaceId, "view_own_history")
+          && resource.data.userId == request.auth.uid
+        );
+
+      allow create: if isActiveMember(request.resource.data.workspaceId)
+        && request.resource.data.id == entryId
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.productId is string
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.amount <= 100000
+        && request.resource.data.stockBefore is number
+        && request.resource.data.stockAfter is number
+        && request.resource.data.type in ["add", "remove", "bill"]
+        && (
+          (request.resource.data.type == "add" && hasPerm(request.resource.data.workspaceId, "add_stock"))
+          || (request.resource.data.type == "remove" && hasPerm(request.resource.data.workspaceId, "remove_stock"))
+          || (
+            request.resource.data.type == "bill"
+            && hasPerm(request.resource.data.workspaceId, "create_bill")
+            && request.resource.data.billId is string
+            && request.resource.data.billId.size() > 0
+            && existsAfter(/databases/$(database)/documents/bills/$(request.resource.data.billId))
+          )
+        )
+        && getAfter(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.workspaceId == request.resource.data.workspaceId
+        && getAfter(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.get("lastHistoryId", "") == entryId;
+
+      allow update, delete: if false;
+    }
+
+    // Bills: create-only
+    match /bills/{billId} {
+      allow read: if hasPerm(resource.data.workspaceId, "create_bill")
+        || hasPerm(resource.data.workspaceId, "view_all_history");
+
+      allow create: if hasPerm(request.resource.data.workspaceId, "create_bill")
+        && request.resource.data.id == billId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.billNumber is int
+        && request.resource.data.billNumber >= 1
+        && request.resource.data.lines is list
+        && request.resource.data.lines.size() > 0
+        && request.resource.data.tax is number
+        && request.resource.data.tax >= 0
+        && request.resource.data.total is number
+        && request.resource.data.total >= 0;
+
+      allow update, delete: if false;
+    }
+
+    // Counters (barcode & bill running sequences)
+    match /counters/{workspaceId} {
+      allow read: if isActiveMember(workspaceId);
+
+      allow create: if isSignedIn()
+        && request.resource.data.workspaceId == workspaceId
+        && request.resource.data.nextBillNumber is int
+        && request.resource.data.nextBillNumber >= 1
+        && request.resource.data.nextBarcodeNumber is int
+        && request.resource.data.nextBarcodeNumber >= 1
+        && (
+          isWorkspaceOwnerSetup(workspaceId)
+          || hasPerm(workspaceId, "edit_product")
+          || hasPerm(workspaceId, "create_bill")
+        );
+
+      allow update: if isActiveMember(workspaceId)
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.nextBillNumber is int
+        && request.resource.data.nextBarcodeNumber is int
+        && request.resource.data.nextBillNumber >= resource.data.nextBillNumber
+        && request.resource.data.nextBarcodeNumber >= resource.data.nextBarcodeNumber
+        && request.resource.data.nextBillNumber <= resource.data.nextBillNumber + 1
+        && request.resource.data.nextBarcodeNumber <= resource.data.nextBarcodeNumber + 1
+        && (
+          request.resource.data.nextBillNumber > resource.data.nextBillNumber
+          || request.resource.data.nextBarcodeNumber > resource.data.nextBarcodeNumber
+        )
+        && (
+          request.resource.data.nextBarcodeNumber == resource.data.nextBarcodeNumber
+          || hasPerm(workspaceId, "edit_product")
+        )
+        && (
+          request.resource.data.nextBillNumber == resource.data.nextBillNumber
+          || hasPerm(workspaceId, "create_bill")
+        );
+
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
   }
 }
-
