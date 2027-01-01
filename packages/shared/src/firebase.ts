@@ -30,12 +30,17 @@ export interface FirebaseClients {
   app: FirebaseApp;
   auth: Auth;
   db: Firestore;
+  config: FirebaseClientConfig;
   usingEmulators: boolean;
   emulatorHost: string;
+  authPort: number;
+  firestorePort: number;
 }
 
 // Guard against calling connect*Emulator twice across Next.js/Metro Fast Refresh.
 let emulatorsConnected = false;
+let secondaryEmulatorsConnected = false;
+const SECONDARY_APP_NAME = "secondary-user-creator";
 
 export function initFirebase(
   config: FirebaseClientConfig,
@@ -68,9 +73,34 @@ export function initFirebase(
     app,
     auth,
     db,
+    config,
     usingEmulators,
     emulatorHost,
+    authPort,
+    firestorePort,
   };
+}
+
+/**
+ * Returns a secondary Firebase Auth instance so admins can create team accounts
+ * on the free Spark plan without signing out of their own primary session.
+ */
+export function getSecondaryAuth(clients: FirebaseClients): Auth {
+  const existing = getApps().find((a) => a.name === SECONDARY_APP_NAME);
+  const secondaryApp =
+    existing ?? initializeApp(clients.config, SECONDARY_APP_NAME);
+  const secondaryAuth = getAuth(secondaryApp);
+
+  if (clients.usingEmulators && !secondaryEmulatorsConnected) {
+    connectAuthEmulator(
+      secondaryAuth,
+      `http://${clients.emulatorHost}:${clients.authPort}`,
+      { disableWarnings: true }
+    );
+    secondaryEmulatorsConnected = true;
+  }
+
+  return secondaryAuth;
 }
 
 /**

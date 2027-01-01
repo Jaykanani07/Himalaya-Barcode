@@ -5,7 +5,10 @@ export {
   BUILT_IN_ROLE_LABELS,
   BUILT_IN_ROLE_PERMISSIONS,
   PERMISSIONS,
+  can,
+  canAny,
   hasPermission,
+  isPrivilegedPermissions,
 } from "./permissions";
 export type { BuiltInRoleKey, Permission } from "./permissions";
 
@@ -24,7 +27,11 @@ export type {
   WorkspaceCounter,
 } from "./types";
 
-export { initFirebase, testWorkspaceRoundTrip } from "./firebase";
+export {
+  getSecondaryAuth,
+  initFirebase,
+  testWorkspaceRoundTrip,
+} from "./firebase";
 export type {
   FirebaseClientConfig,
   FirebaseClients,
@@ -46,6 +53,19 @@ export type {
   SetupWorkspaceParams,
   SignInParams,
 } from "./auth";
+
+export {
+  createCustomRole,
+  createTeamMember,
+  deleteCustomRole,
+  listWorkspaceRoles,
+  listWorkspaceUsers,
+  resetTeamMemberPassword,
+  setUserActiveStatus,
+  updateCustomRole,
+  updateTeamMemberRole,
+} from "./team";
+export type { CreateTeamMemberParams } from "./team";
 
 /**
  * Simple verification helper used in Step 2 to confirm both apps

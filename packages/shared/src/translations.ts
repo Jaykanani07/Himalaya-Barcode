@@ -73,6 +73,75 @@ export const translations = {
   dashboardPrefixLabel: "Barcode prefix",
   dashboardJoinCodeLabel: "Join code",
   dashboardPermissionsTitle: "Active role permissions",
+
+  // Access control
+  accessDeniedTitle: "Access denied",
+  accessDeniedMessage: "Your current role does not have permission to view this screen.",
+  backToDashboardLink: "Back to dashboard",
+
+  // Team page (Step 6)
+  teamTitle: "Team members",
+  teamSubtitle:
+    "Create staff logins, assign roles, reset passwords, or disable accounts.",
+  addUserTitle: "Add team member",
+  displayNameLabel: "Display name",
+  displayNamePlaceholder: "e.g. Ramesh",
+  roleLabel: "Role",
+  addUserButton: "Add user",
+  addingUserButton: "Adding user...",
+  userCreatedSuccess: "Team member created.",
+  usersListTitle: "Staff accounts",
+  loadingText: "Loading...",
+  statusActive: "Active",
+  statusDisabled: "Disabled",
+  disableButton: "Disable",
+  enableButton: "Enable",
+  resetPasswordButton: "Reset password",
+  changeRoleLabel: "Role",
+  currentUserTag: "You",
+  resetPasswordTitle: "Reset password",
+  resetPasswordNote:
+    "On the free Spark plan without Cloud Functions, updating a password requires the user's current password. If forgotten, disable the account and create a new User ID.",
+  currentPasswordLabel: "Current password",
+  newPasswordLabel: "New password",
+  savePasswordButton: "Update password",
+  savingButton: "Saving...",
+  cancelButton: "Cancel",
+  passwordUpdatedSuccess: "Password updated.",
+  userUpdatedSuccess: "User updated.",
+
+  // Roles page (Step 6)
+  rolesTitle: "Roles & permissions",
+  rolesSubtitle:
+    "Review the four starting roles or build custom roles from the permission list.",
+  createRoleTitle: "Create custom role",
+  roleNameLabel: "Role name",
+  roleNamePlaceholder: "e.g. Stock Counter",
+  permissionsLabel: "Permissions",
+  createRoleButton: "Create role",
+  creatingRoleButton: "Creating role...",
+  builtInBadge: "Built-in",
+  customBadge: "Custom",
+  editRoleButton: "Edit",
+  saveRoleButton: "Save role",
+  deleteRoleButton: "Delete",
+  roleCreatedSuccess: "Custom role created.",
+  roleUpdatedSuccess: "Custom role updated.",
+  roleDeletedSuccess: "Custom role deleted.",
+  roleInUseError:
+    "Reassign team members off this custom role before deleting it.",
+
+  // Permission labels
+  perm_scan_product: "Scan & view products",
+  perm_view_price: "See product prices",
+  perm_add_stock: "Add stock",
+  perm_remove_stock: "Remove stock",
+  perm_create_bill: "Create bills",
+  perm_view_own_history: "View own stock history",
+  perm_view_all_history: "View all stock history",
+  perm_edit_product: "Create & edit products",
+  perm_manage_employees: "Manage employees",
+  perm_manage_admins: "Manage admins & roles",
 } as const;
 
 export type TranslationKey = keyof typeof translations;

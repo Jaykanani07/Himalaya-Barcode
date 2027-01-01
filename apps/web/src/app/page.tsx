@@ -1,7 +1,9 @@
 "use client";
 
-import { t } from "@himalaya/shared";
+import Link from "next/link";
+import { can, canAny, t } from "@himalaya/shared";
 import { ProtectedLayout } from "@/components/ProtectedLayout";
+import { permissionLabel } from "@/components/RolePermissionCheckboxes";
 import { useAuth } from "@/context/AuthContext";
 
 function DashboardContent() {
@@ -11,10 +13,28 @@ function DashboardContent() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">
           {t("dashboardTitle")}
         </h1>
+        <div className="flex flex-wrap gap-2">
+          {canAny(user, ["manage_employees", "manage_admins"]) ? (
+            <Link
+              href="/team"
+              className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
+            >
+              {t("navTeam")}
+            </Link>
+          ) : null}
+          {can(user, "manage_admins") ? (
+            <Link
+              href="/roles"
+              className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
+            >
+              {t("navRoles")}
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -57,9 +77,9 @@ function DashboardContent() {
           {user.permissions.map((perm) => (
             <span
               key={perm}
-              className="rounded-md bg-zinc-100 px-2.5 py-1 font-mono text-xs text-zinc-700"
+              className="rounded-md bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700"
             >
-              {perm}
+              {permissionLabel(perm)}
             </span>
           ))}
         </div>

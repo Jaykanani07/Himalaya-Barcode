@@ -2,13 +2,14 @@
 
 import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { hasPermission, t } from "@himalaya/shared";
+import { usePathname, useRouter } from "next/navigation";
+import { can, canAny, t } from "@himalaya/shared";
 import { useAuth } from "@/context/AuthContext";
 
 export function ProtectedLayout({ children }: { children: ReactNode }) {
   const { user, workspace, loading, signOut } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!loading && (!user || !workspace)) {
@@ -34,6 +35,11 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
 
   const usingEmulators =
     process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true";
+
+  const navLinkClass = (href: string) =>
+    pathname === href
+      ? "font-semibold text-zinc-900 underline underline-offset-4"
+      : "text-zinc-600 hover:text-zinc-900";
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900">
@@ -68,33 +74,36 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <nav className="mx-auto flex max-w-5xl flex-wrap gap-4 border-t border-zinc-100 px-4 py-2 text-xs font-medium text-zinc-600 sm:px-6">
-          <Link href="/" className="text-zinc-900">
+        <nav className="mx-auto flex max-w-5xl flex-wrap gap-5 border-t border-zinc-100 px-4 py-2.5 text-xs font-medium sm:px-6">
+          <Link href="/" className={navLinkClass("/")}>
             {t("navDashboard")}
           </Link>
-          {hasPermission(user.permissions, "manage_employees") ||
-          hasPermission(user.permissions, "manage_admins") ? (
-            <span className="text-zinc-400">
-              {t("navTeam")} ({t("comingSoonBadge")})
-            </span>
+          {canAny(user, ["manage_employees", "manage_admins"]) ? (
+            <Link href="/team" className={navLinkClass("/team")}>
+              {t("navTeam")}
+            </Link>
           ) : null}
-          {hasPermission(user.permissions, "edit_product") ? (
+          {can(user, "manage_admins") ? (
+            <Link href="/roles" className={navLinkClass("/roles")}>
+              {t("navRoles")}
+            </Link>
+          ) : null}
+          {can(user, "edit_product") ? (
             <span className="text-zinc-400">
               {t("navProducts")} ({t("comingSoonBadge")})
             </span>
           ) : null}
-          {hasPermission(user.permissions, "manage_admins") ? (
+          {can(user, "manage_admins") ? (
             <span className="text-zinc-400">
               {t("navWorkspaceQr")} ({t("comingSoonBadge")})
             </span>
           ) : null}
-          {hasPermission(user.permissions, "view_all_history") ||
-          hasPermission(user.permissions, "view_own_history") ? (
+          {canAny(user, ["view_all_history", "view_own_history"]) ? (
             <span className="text-zinc-400">
               {t("navHistory")} ({t("comingSoonBadge")})
             </span>
           ) : null}
-          {hasPermission(user.permissions, "create_bill") ? (
+          {can(user, "create_bill") ? (
             <span className="text-zinc-400">
               {t("navBilling")} ({t("comingSoonBadge")})
             </span>
@@ -106,4 +115,3 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
     </div>
   );
 }
-

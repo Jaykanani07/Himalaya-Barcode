@@ -14,6 +14,8 @@ export function mapAuthError(error: unknown): string {
       return t("errorProfileNotFound");
     case "INVALID_WORKSPACE_FIELDS":
     case "INVALID_ADMIN_FIELDS":
+    case "INVALID_TEAM_MEMBER_FIELDS":
+    case "INVALID_ROLE_NAME":
       return t("errorMissingFields");
     case "auth/invalid-credential":
     case "auth/wrong-password":

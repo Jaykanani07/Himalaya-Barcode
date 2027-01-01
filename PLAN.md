@@ -40,7 +40,7 @@ Inventory and billing system for a shop. Web app (Next.js), Android app (Expo Re
 - [x] Step 3: Firebase project and shared package
 - [x] Step 4: Security Rules and emulator tests
 - [x] Step 5: Web app login and workspace
-- [ ] Step 6: Team, roles and permissions in web
+- [x] Step 6: Team, roles and permissions in web
 - [ ] Step 7: Products and barcode generation
 - [ ] Step 8: Workspace QR
 - [ ] Step 9: Android app login and QR join

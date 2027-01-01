@@ -64,3 +64,30 @@ export function hasPermission(
   return permissions.includes(permission);
 }
 
+/**
+ * Checks whether an active user has the requested permission.
+ */
+export function can(
+  user: { active?: boolean; permissions?: readonly Permission[] } | null | undefined,
+  permission: Permission
+): boolean {
+  if (!user || user.active === false) return false;
+  return hasPermission(user.permissions, permission);
+}
+
+export function canAny(
+  user: { active?: boolean; permissions?: readonly Permission[] } | null | undefined,
+  permissions: readonly Permission[]
+): boolean {
+  return permissions.some((permission) => can(user, permission));
+}
+
+export function isPrivilegedPermissions(
+  permissions: readonly Permission[]
+): boolean {
+  return (
+    permissions.includes("manage_admins") ||
+    permissions.includes("manage_employees")
+  );
+}
+
