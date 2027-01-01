@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   PRODUCTS_PAGE_SIZE,
   can,
@@ -52,6 +52,7 @@ function ProductsContent() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [labelQueue, setLabelQueue] = useState<LabelQueueItem[]>([]);
+  const fetchedPriceIdsRef = useRef<Set<string>>(new Set());
 
   const canViewProducts = canAny(user, ["edit_product", "scan_product"]);
   const canEditProducts = can(user, "edit_product");
@@ -82,14 +83,19 @@ function ProductsContent() {
         setLoadingList(false);
 
         if (canViewPrices && res.products.length > 0) {
-          const priceMap = await fetchPricesForProducts(
-            clients,
-            res.products.map((p) => p.id)
-          );
-          if (active) {
-            setPrices(priceMap);
+          const missingIds = res.products
+            .map((p) => p.id)
+            .filter((id) => !fetchedPriceIdsRef.current.has(id));
+          if (missingIds.length > 0) {
+            const priceMap = await fetchPricesForProducts(clients, missingIds);
+            for (const id of missingIds) {
+              fetchedPriceIdsRef.current.add(id);
+            }
+            if (active) {
+              setPrices((prev) => ({ ...prev, ...priceMap }));
+            }
           }
-        } else {
+        } else if (!canViewPrices) {
           setPrices({});
         }
       },
@@ -167,6 +173,7 @@ function ProductsContent() {
           category: values.category,
           lowStockLevel: values.lowStockLevel,
         });
+        setPrices((prev) => ({ ...prev, [editingProduct.id]: values.price }));
         setFeedback({ type: "ok", text: t("productUpdatedSuccess") });
       } else {
         await createProduct(clients, {
