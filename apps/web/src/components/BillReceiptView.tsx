@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { t, type Bill } from "@himalaya/shared";
 
 interface BillReceiptViewProps {
@@ -15,6 +16,42 @@ export function BillReceiptView({
   showPrices,
   onClose,
 }: BillReceiptViewProps) {
+  const [shareHint, setShareHint] = useState<string | null>(null);
+
+  async function handleShare() {
+    setShareHint(null);
+    const linesText = bill.lines
+      .map((l) =>
+        showPrices
+          ? `${l.name} x ${l.quantity} = ${(l.price * l.quantity).toFixed(2)}`
+          : `${l.name} x ${l.quantity}`
+      )
+      .join("\n");
+    const summary = [
+      shopName,
+      `${t("billNumberPrefix")}${bill.billNumber}`,
+      new Date(bill.createdAt).toLocaleString(),
+      linesText,
+      showPrices ? `${t("billTotalLabel")}: ${bill.total.toFixed(2)}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: `${shopName} - ${t("billNumberPrefix")}${bill.billNumber}`,
+          text: summary,
+        });
+        return;
+      } catch {
+        // User cancelled share sheet
+        return;
+      }
+    }
+    setShareHint(t("shareNotSupportedHint"));
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -26,14 +63,29 @@ export function BillReceiptView({
           {t("backToBillsButton")}
         </button>
 
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
-        >
-          {t("printPdfButton")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100"
+          >
+            {t("shareBillButton")}
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
+          >
+            {t("printPdfButton")}
+          </button>
+        </div>
       </div>
+
+      {shareHint ? (
+        <p className="rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-700 print:hidden">
+          {shareHint}
+        </p>
+      ) : null}
 
       <div className="mx-auto max-w-xl rounded-xl border border-zinc-200 bg-white p-6 print:border-0 print:p-0">
         <h2 className="text-xl font-bold text-zinc-900">{shopName}</h2>

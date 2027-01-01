@@ -18,6 +18,14 @@ function DashboardContent() {
           {t("dashboardTitle")}
         </h1>
         <div className="flex flex-wrap gap-2">
+          {can(user, "scan_product") ? (
+            <Link
+              href="/scan"
+              className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700"
+            >
+              {t("navScan")}
+            </Link>
+          ) : null}
           {canAny(user, ["edit_product", "scan_product"]) ? (
             <Link
               href="/products"

@@ -18,6 +18,7 @@ import type { DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 import { AccessDenied } from "@/components/AccessDenied";
 import { BillReceiptView } from "@/components/BillReceiptView";
 import { ProtectedLayout } from "@/components/ProtectedLayout";
+import { WebBarcodeScanner } from "@/components/WebBarcodeScanner";
 import { useAuth } from "@/context/AuthContext";
 import { mapAuthError } from "@/lib/authErrors";
 import { getWebFirebaseClients } from "@/lib/firebase";
@@ -121,6 +122,28 @@ function BillingContent() {
     });
     setSearchText("");
     setMatches([]);
+  }
+
+  async function handleBarcodeScan(code: string) {
+    if (!workspace) return;
+    const clients = getWebFirebaseClients();
+    try {
+      const exact = await findProductByBarcode(
+        clients,
+        workspace.id,
+        code.trim()
+      );
+      if (!exact) {
+        setFeedback({
+          type: "err",
+          text: `${t("productNotFoundBody")}: ${code.trim()}`,
+        });
+        return;
+      }
+      await addProductToCart(exact);
+    } catch (err) {
+      setFeedback({ type: "err", text: mapAuthError(err) });
+    }
   }
 
   async function handleSearchChange(text: string) {
@@ -259,6 +282,8 @@ function BillingContent() {
 
       {tab === "new" && canCreateBill ? (
         <div className="space-y-4">
+          <WebBarcodeScanner onScan={(code) => void handleBarcodeScan(code)} />
+
           <div className="grid gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:grid-cols-2">
             <div className="relative">
               <input

@@ -1,0 +1,375 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  can,
+  changeStock,
+  createProduct,
+  getProductPricing,
+  subscribeProductByBarcode,
+  t,
+  type Product,
+} from "@himalaya/shared";
+import { AccessDenied } from "@/components/AccessDenied";
+import {
+  ProductFormModal,
+  type ProductFormValues,
+} from "@/components/ProductFormModal";
+import { ProtectedLayout } from "@/components/ProtectedLayout";
+import { WebBarcodeScanner } from "@/components/WebBarcodeScanner";
+import { useAuth } from "@/context/AuthContext";
+import { mapAuthError } from "@/lib/authErrors";
+import { getWebFirebaseClients } from "@/lib/firebase";
+
+function ScanContent() {
+  const { user, workspace } = useAuth();
+
+  const [manualCode, setManualCode] = useState("");
+  const [activeBarcode, setActiveBarcode] = useState<string | null>(null);
+  const [product, setProduct] = useState<Product | null>(null);
+  const [price, setPrice] = useState<number | null>(null);
+  const [loadingProduct, setLoadingProduct] = useState(false);
+
+  const [amountText, setAmountText] = useState("1");
+  const [noteText, setNoteText] = useState("");
+  const [updatingStock, setUpdatingStock] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+
+  const canScan = can(user, "scan_product");
+  const canSeePrice = can(user, "view_price");
+  const canAdd = can(user, "add_stock");
+  const canRemove = can(user, "remove_stock");
+  const canCreate = can(user, "edit_product");
+
+  useEffect(() => {
+    if (!workspace || !canScan || !activeBarcode) return;
+    const clients = getWebFirebaseClients();
+    let active = true;
+    let lastPricedId: string | null = null;
+
+    const unsubscribe = subscribeProductByBarcode(
+      clients,
+      workspace.id,
+      activeBarcode,
+      async ({ product: found }) => {
+        if (!active) return;
+        setProduct(found);
+        setLoadingProduct(false);
+
+        if (found && canSeePrice && lastPricedId !== found.id) {
+          lastPricedId = found.id;
+          try {
+            const pricing = await getProductPricing(clients, found.id);
+            if (active) setPrice(pricing?.price ?? null);
+          } catch {
+            if (active) setPrice(null);
+          }
+        } else if (!found) {
+          setPrice(null);
+        }
+      },
+      (err) => {
+        if (!active) return;
+        setLoadingProduct(false);
+        setFeedback({ type: "err", text: mapAuthError(err) });
+      }
+    );
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [workspace, canScan, activeBarcode, canSeePrice]);
+
+  if (!user || !workspace) return null;
+  if (!canScan) return <AccessDenied />;
+
+  function triggerLookup(rawCode: string) {
+    const clean = rawCode.trim();
+    if (!clean) return;
+    setFeedback(null);
+    setLoadingProduct(true);
+    setActiveBarcode(clean);
+    setManualCode(clean);
+  }
+
+  async function handleStockChange(type: "add" | "remove") {
+    if (!product || !workspace || !user) return;
+    setFeedback(null);
+    const amount = Number(amountText);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) {
+      setFeedback({ type: "err", text: t("errorInvalidStockAmount") });
+      return;
+    }
+
+    setUpdatingStock(true);
+    try {
+      const clients = getWebFirebaseClients();
+      await changeStock(clients, {
+        workspaceId: workspace.id,
+        product,
+        userId: user.id,
+        type,
+        amount,
+        allowNegativeStock: workspace.allowNegativeStock,
+        note: noteText,
+      });
+      setNoteText("");
+      setFeedback({
+        type: "ok",
+        text: `${
+          type === "add" ? t("stockAddedSuccess") : t("stockRemovedSuccess")
+        }: ${amount} ${product.unit}`,
+      });
+    } catch (err) {
+      setFeedback({ type: "err", text: mapAuthError(err) });
+    } finally {
+      setUpdatingStock(false);
+    }
+  }
+
+  async function handleQuickCreate(
+    values: ProductFormValues
+  ): Promise<string | null> {
+    if (!workspace || !user || !activeBarcode) return t("errorGenericAuth");
+    try {
+      const clients = getWebFirebaseClients();
+      await createProduct(clients, {
+        workspaceId: workspace.id,
+        workspacePrefix: workspace.prefix,
+        userId: user.id,
+        name: values.name,
+        price: values.price,
+        unit: values.unit,
+        barcode: activeBarcode,
+        category: values.category,
+        lowStockLevel: values.lowStockLevel,
+        initialStock: values.initialStock,
+        allowNegativeStock: workspace.allowNegativeStock,
+      });
+      setFeedback({ type: "ok", text: t("productCreatedSuccess") });
+      return null;
+    } catch (err) {
+      return mapAuthError(err);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight">{t("navScan")}</h1>
+
+      <WebBarcodeScanner onScan={triggerLookup} />
+
+      <div className="flex gap-2">
+        <input
+          type="text"
+          placeholder={t("scanCodeInputPlaceholder")}
+          value={manualCode}
+          onChange={(e) => setManualCode(e.target.value)}
+          className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={() => triggerLookup(manualCode)}
+          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
+        >
+          {t("lookupBarcodeButton")}
+        </button>
+      </div>
+
+      {feedback ? (
+        <div
+          role="status"
+          className={`rounded-lg border px-4 py-2.5 text-sm ${
+            feedback.type === "ok"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
+          {feedback.text}
+        </div>
+      ) : null}
+
+      {loadingProduct ? (
+        <div className="rounded-xl border border-zinc-200 bg-white p-5 text-sm text-zinc-500">
+          {t("loadingText")}
+        </div>
+      ) : activeBarcode && !product ? (
+        <div className="rounded-xl border border-zinc-200 bg-white p-5 space-y-3">
+          <h2 className="text-base font-semibold text-zinc-900">
+            {t("productNotFoundTitle")}
+          </h2>
+          <p className="text-sm text-zinc-600">
+            {t("productNotFoundBody")}:{" "}
+            <code className="font-mono">{activeBarcode}</code>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {canCreate ? (
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-700"
+              >
+                {t("createProductForBarcodeButton")}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveBarcode(null);
+                setProduct(null);
+                setManualCode("");
+              }}
+              className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+            >
+              {t("clearScanButton")}
+            </button>
+          </div>
+        </div>
+      ) : product ? (
+        <div className="rounded-xl border border-zinc-200 bg-white p-5 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-zinc-900">
+                {product.name}
+              </h2>
+              <p className="font-mono text-xs text-zinc-500">
+                {product.barcode}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveBarcode(null);
+                setProduct(null);
+                setManualCode("");
+                setFeedback(null);
+              }}
+              className="text-xs text-zinc-500 underline"
+            >
+              {t("clearScanButton")}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-lg bg-zinc-100 p-3">
+              <p className="text-xs text-zinc-500">{t("stockLabel")}</p>
+              <p className="mt-0.5 text-xl font-bold text-zinc-900">
+                {product.stock} {product.unit}
+              </p>
+            </div>
+            {canSeePrice ? (
+              <div className="rounded-lg bg-zinc-100 p-3">
+                <p className="text-xs text-zinc-500">
+                  {t("productPriceLabel")}
+                </p>
+                <p className="mt-0.5 text-xl font-bold text-zinc-900">
+                  {price !== null ? price.toFixed(2) : "—"}
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {canAdd || canRemove ? (
+            <div className="space-y-3 border-t border-zinc-100 pt-4">
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label
+                    htmlFor="scanQty"
+                    className="block text-xs font-medium text-zinc-700"
+                  >
+                    {t("stockAmountLabel")}
+                  </label>
+                  <input
+                    id="scanQty"
+                    type="number"
+                    min="1"
+                    value={amountText}
+                    onChange={(e) => setAmountText(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label
+                    htmlFor="scanNote"
+                    className="block text-xs font-medium text-zinc-700"
+                  >
+                    {t("stockNoteLabel")}
+                  </label>
+                  <input
+                    id="scanNote"
+                    type="text"
+                    placeholder={t("stockNotePlaceholder")}
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                {canAdd ? (
+                  <button
+                    type="button"
+                    disabled={updatingStock}
+                    onClick={() => void handleStockChange("add")}
+                    className="rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    {updatingStock
+                      ? t("updatingStockButton")
+                      : t("addStockButton")}
+                  </button>
+                ) : null}
+                {canRemove ? (
+                  <button
+                    type="button"
+                    disabled={updatingStock}
+                    onClick={() => void handleStockChange("remove")}
+                    className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-600 disabled:opacity-50"
+                  >
+                    {updatingStock
+                      ? t("updatingStockButton")
+                      : t("removeStockButton")}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {createOpen && activeBarcode ? (
+        <ProductFormModal
+          editingProduct={{
+            id: "",
+            workspaceId: workspace.id,
+            name: "",
+            stock: 0,
+            unit: "pcs",
+            barcode: activeBarcode,
+            archived: false,
+            createdAt: "",
+            updatedAt: "",
+          }}
+          initialPrice={0}
+          canEditOpeningStock={canAdd}
+          onClose={() => setCreateOpen(false)}
+          onSubmit={handleQuickCreate}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export default function ScanPage() {
+  return (
+    <ProtectedLayout>
+      <ScanContent />
+    </ProtectedLayout>
+  );
+}
+

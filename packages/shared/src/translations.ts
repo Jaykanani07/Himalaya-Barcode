@@ -309,6 +309,15 @@ export const translations = {
   errorInsufficientStockForLine: "Not enough stock for",
   removeLineButton: "Remove",
   availableStockHint: "In stock",
+
+  // Browser / iPhone PWA Scanner & Share (Step 14)
+  navScan: "Scan",
+  startCameraButton: "Start camera",
+  stopCameraButton: "Stop camera",
+  cameraScanError:
+    "Could not open rear camera. Allow camera access in Safari settings or enter the barcode manually.",
+  shareBillButton: "Share bill",
+  shareNotSupportedHint: "Use Print / Save PDF to share or print via AirPrint.",
 } as const;
 
 export type TranslationKey = keyof typeof translations;

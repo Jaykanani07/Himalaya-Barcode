@@ -48,7 +48,7 @@ Inventory and billing system for a shop. Web app (Next.js), Android app (Expo Re
 - [x] Step 11: History screens
 - [x] Step 12: Sync test with many devices
 - [x] Step 13: Billing and PDF
-- [ ] Step 14: iPhone web app (PWA)
+- [x] Step 14: iPhone web app (PWA)
 - [ ] Step 15: Printer support
 - [ ] Step 16: Hardening, backups and release
 

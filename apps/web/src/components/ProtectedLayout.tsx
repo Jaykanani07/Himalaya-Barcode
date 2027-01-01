@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { can, canAny, t } from "@himalaya/shared";
@@ -10,6 +10,18 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
   const { user, workspace, loading, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [isOffline, setIsOffline] = useState(false);
+
+  useEffect(() => {
+    const syncOnline = () => setIsOffline(!window.navigator.onLine);
+    syncOnline();
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+    return () => {
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
+    };
+  }, []);
 
   useEffect(() => {
     if (!loading && (!user || !workspace)) {
@@ -36,8 +48,9 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
   const usingEmulators =
     process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true";
 
+  const normalizedPath = pathname === "/" ? "/" : pathname.replace(/\/$/, "");
   const navLinkClass = (href: string) =>
-    pathname === href
+    normalizedPath === href
       ? "font-semibold text-zinc-900 underline underline-offset-4"
       : "text-zinc-600 hover:text-zinc-900";
 
@@ -57,6 +70,11 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
                 ? t("firebaseEmulatorLabel")
                 : t("firebaseLiveLabel")}
             </span>
+            {isOffline ? (
+              <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                {t("offlineBadge")}
+              </span>
+            ) : null}
           </div>
 
           <div className="flex items-center gap-3">
@@ -74,10 +92,15 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <nav className="mx-auto flex max-w-5xl flex-wrap gap-5 border-t border-zinc-100 px-4 py-2.5 text-xs font-medium sm:px-6">
+        <nav className="mx-auto flex max-w-5xl gap-5 overflow-x-auto whitespace-nowrap border-t border-zinc-100 px-4 py-2.5 text-xs font-medium sm:px-6">
           <Link href="/" className={navLinkClass("/")}>
             {t("navDashboard")}
           </Link>
+          {can(user, "scan_product") ? (
+            <Link href="/scan" className={navLinkClass("/scan")}>
+              {t("navScan")}
+            </Link>
+          ) : null}
           {canAny(user, ["manage_employees", "manage_admins"]) ? (
             <Link href="/team" className={navLinkClass("/team")}>
               {t("navTeam")}
