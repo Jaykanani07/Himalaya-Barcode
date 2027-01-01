@@ -1,0 +1,30 @@
+import { t } from "@himalaya/shared";
+
+export function mapAuthError(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return t("errorGenericAuth");
+  }
+
+  const code = (error as { code?: string }).code ?? error.message;
+
+  switch (code) {
+    case "USER_DISABLED":
+      return t("errorUserDisabled");
+    case "PROFILE_NOT_FOUND":
+      return t("errorProfileNotFound");
+    case "INVALID_WORKSPACE_FIELDS":
+    case "INVALID_ADMIN_FIELDS":
+      return t("errorMissingFields");
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+    case "auth/invalid-email":
+      return t("errorInvalidCredentials");
+    case "auth/email-already-in-use":
+      return t("errorEmailInUse");
+    case "auth/weak-password":
+      return t("errorPasswordTooShort");
+    default:
+      return error.message || t("errorGenericAuth");
+  }
+}

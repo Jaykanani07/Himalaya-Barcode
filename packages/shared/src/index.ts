@@ -31,6 +31,22 @@ export type {
   FirebaseEmulatorOptions,
 } from "./firebase";
 
+export {
+  loadSessionForAuthUser,
+  loginIdToEmail,
+  normalizeLoginId,
+  normalizePrefix,
+  normalizeWorkspaceId,
+  setupWorkspaceAndSuperAdmin,
+  signInWithWorkspaceId,
+  signOutSession,
+} from "./auth";
+export type {
+  AuthSession,
+  SetupWorkspaceParams,
+  SignInParams,
+} from "./auth";
+
 /**
  * Simple verification helper used in Step 2 to confirm both apps
  * can import and execute TypeScript code from @himalaya/shared.
