@@ -77,6 +77,28 @@ export async function findProductByBarcode(
   return snap.docs[0].data() as Product;
 }
 
+export async function searchProductsByPrefix(
+  clients: FirebaseClients,
+  workspaceId: string,
+  prefix: string,
+  maxResults = 15
+): Promise<Product[]> {
+  const clean = prefix.trim().toLowerCase();
+  if (!clean) return [];
+
+  const q = query(
+    collection(clients.db, "products"),
+    where("workspaceId", "==", workspaceId),
+    where("archived", "==", false),
+    where("nameLower", ">=", clean),
+    where("nameLower", "<=", `${clean}\uf8ff`),
+    orderBy("nameLower"),
+    limit(maxResults)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => d.data() as Product);
+}
+
 /**
  * Looks up a single product by workspace + barcode and subscribes to live updates
  * for that single document only (1 Firestore read per scan).

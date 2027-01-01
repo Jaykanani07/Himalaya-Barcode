@@ -15,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { useOfflineStatus } from "../lib/useOfflineStatus";
+import { HistoryScreen } from "./HistoryScreen";
 import { ScanScreen } from "./ScanScreen";
 
 export type MobileTabKey = "scan" | "history" | "billing" | "account";
@@ -97,10 +98,7 @@ export function TabNavigationShell({
         ) : null}
 
         {effectiveTab === "history" ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t("historyTabReadyTitle")}</Text>
-            <Text style={styles.cardBody}>{t("historyTabReadyBody")}</Text>
-          </View>
+          <HistoryScreen user={user} workspace={workspace} />
         ) : null}
 
         {effectiveTab === "billing" ? (

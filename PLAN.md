@@ -45,7 +45,7 @@ Inventory and billing system for a shop. Web app (Next.js), Android app (Expo Re
 - [x] Step 8: Workspace QR
 - [x] Step 9: Android app login and QR join
 - [x] Step 10: Scan screen and stock changes
-- [ ] Step 11: History screens
+- [x] Step 11: History screens
 - [ ] Step 12: Sync test with many devices
 - [ ] Step 13: Billing and PDF
 - [ ] Step 14: iPhone web app (PWA)

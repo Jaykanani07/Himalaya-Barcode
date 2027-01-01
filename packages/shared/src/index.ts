@@ -77,6 +77,7 @@ export {
   findProductByBarcode,
   formatGeneratedBarcode,
   getProductPricing,
+  searchProductsByPrefix,
   setProductArchived,
   subscribeProductByBarcode,
   subscribeProductsPage,
@@ -87,6 +88,19 @@ export type {
   ProductsPageResult,
   UpdateProductParams,
 } from "./products";
+
+export {
+  HISTORY_PAGE_SIZE,
+  buildStockHistoryCsv,
+  fetchStockHistoryForExport,
+  fetchStockHistoryPage,
+  localDateEndIso,
+  localDateStartIso,
+} from "./history";
+export type {
+  HistoryPageResult,
+  HistoryQueryOptions,
+} from "./history";
 
 export {
   encodeWorkspaceQrPayload,

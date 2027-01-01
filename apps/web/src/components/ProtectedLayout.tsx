@@ -99,9 +99,9 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
             </Link>
           ) : null}
           {canAny(user, ["view_all_history", "view_own_history"]) ? (
-            <span className="text-zinc-400">
-              {t("navHistory")} ({t("comingSoonBadge")})
-            </span>
+            <Link href="/history" className={navLinkClass("/history")}>
+              {t("navHistory")}
+            </Link>
           ) : null}
           {can(user, "create_bill") ? (
             <span className="text-zinc-400">

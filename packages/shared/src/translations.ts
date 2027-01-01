@@ -253,6 +253,38 @@ export const translations = {
   stockRemovedSuccess: "Stock removed",
   errorInvalidStockAmount: "Quantity must be between 1 and 100,000.",
   clearScanButton: "Clear",
+
+  // History screens (Step 11)
+  historyTitle: "Stock history",
+  historySubtitle:
+    "Review every stock addition, removal, and bill deduction with before and after counts.",
+  historyOwnOnlyNote: "Showing your own stock changes only.",
+  filterProductLabel: "Filter by product (name or barcode)",
+  filterProductPlaceholder: "Type product name or barcode...",
+  selectedProductFilter: "Filtering product",
+  clearFilterButton: "Clear",
+  filterUserLabel: "Filter by user",
+  allUsersOption: "All users",
+  filterStartDateLabel: "From date",
+  filterEndDateLabel: "To date",
+  applyFiltersButton: "Apply",
+  exportCsvButton: "Export CSV",
+  exportingCsvButton: "Exporting...",
+  refreshButton: "Refresh",
+  noHistoryFound: "No history entries match these filters.",
+  historyTypeAdd: "Add",
+  historyTypeRemove: "Remove",
+  historyTypeBill: "Bill",
+  historyColTime: "Date & time",
+  historyColProduct: "Product",
+  historyColUser: "User",
+  historyColType: "Type",
+  historyColChange: "Change",
+  historyColBeforeAfter: "Before -> After",
+  historyColNote: "Note / Bill",
+  todayPresetButton: "Today",
+  last7DaysPresetButton: "Last 7 days",
+  allDatesPresetButton: "All dates",
 } as const;
 
 export type TranslationKey = keyof typeof translations;
