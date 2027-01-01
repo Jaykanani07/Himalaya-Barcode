@@ -28,3 +28,4 @@ export function mapAuthError(error: unknown): string {
       return error.message || t("errorGenericAuth");
   }
 }
+

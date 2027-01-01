@@ -106,3 +106,4 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
     </div>
   );
 }
+

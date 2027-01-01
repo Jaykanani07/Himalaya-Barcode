@@ -215,3 +215,4 @@ export async function setupWorkspaceAndSuperAdmin(
 export async function signOutSession(clients: FirebaseClients): Promise<void> {
   await signOut(clients.auth);
 }
+
