@@ -42,7 +42,7 @@ Inventory and billing system for a shop. Web app (Next.js), Android app (Expo Re
 - [x] Step 5: Web app login and workspace
 - [x] Step 6: Team, roles and permissions in web
 - [x] Step 7: Products and barcode generation
-- [ ] Step 8: Workspace QR
+- [x] Step 8: Workspace QR
 - [ ] Step 9: Android app login and QR join
 - [ ] Step 10: Scan screen and stock changes
 - [ ] Step 11: History screens

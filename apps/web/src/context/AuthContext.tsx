@@ -36,6 +36,7 @@ interface AuthContextValue {
   signIn: (params: SignInParams) => Promise<boolean>;
   setupWorkspace: (params: SetupWorkspaceParams) => Promise<boolean>;
   signOut: () => Promise<void>;
+  updateWorkspaceState: (patch: Partial<Workspace>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -170,6 +171,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setWorkspace(null);
   }, []);
 
+  const updateWorkspaceState = useCallback((patch: Partial<Workspace>) => {
+    setWorkspace((prev) => (prev ? { ...prev, ...patch } : prev));
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -182,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn,
         setupWorkspace,
         signOut,
+        updateWorkspaceState,
       }}
     >
       {children}

@@ -94,9 +94,9 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
             </Link>
           ) : null}
           {can(user, "manage_admins") ? (
-            <span className="text-zinc-400">
-              {t("navWorkspaceQr")} ({t("comingSoonBadge")})
-            </span>
+            <Link href="/workspace-qr" className={navLinkClass("/workspace-qr")}>
+              {t("navWorkspaceQr")}
+            </Link>
           ) : null}
           {canAny(user, ["view_all_history", "view_own_history"]) ? (
             <span className="text-zinc-400">

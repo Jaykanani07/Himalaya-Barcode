@@ -191,6 +191,18 @@ export const translations = {
     "A product with this barcode already exists in your workspace.",
   errorInvalidProductPrice: "Price must be zero or greater.",
   errorInsufficientStock: "Insufficient stock for this removal.",
+
+  // Workspace QR (Step 8)
+  workspaceQrTitle: "Workspace QR",
+  workspaceQrSubtitle:
+    "Staff scan this QR code once in the mobile app to connect to your shop workspace. It contains no password.",
+  workspaceQrVersionLabel: "QR version",
+  workspaceQrPayloadLabel: "QR payload",
+  regenerateQrButton: "Regenerate QR",
+  regeneratingQrButton: "Regenerating...",
+  printQrButton: "Print QR",
+  qrRegeneratedSuccess:
+    "Workspace QR regenerated. Previous QR codes are now invalid.",
 } as const;
 
 export type TranslationKey = keyof typeof translations;
