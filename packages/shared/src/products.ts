@@ -78,6 +78,40 @@ export async function findProductByBarcode(
 }
 
 /**
+ * Looks up a single product by workspace + barcode and subscribes to live updates
+ * for that single document only (1 Firestore read per scan).
+ */
+export function subscribeProductByBarcode(
+  clients: FirebaseClients,
+  workspaceId: string,
+  barcode: string,
+  onData: (result: { product: Product | null; fromCache: boolean; hasPendingWrites: boolean }) => void,
+  onError: (error: Error) => void
+): Unsubscribe {
+  const cleanBarcode = barcode.trim();
+  const q = query(
+    collection(clients.db, "products"),
+    where("workspaceId", "==", workspaceId),
+    where("barcode", "==", cleanBarcode),
+    limit(1)
+  );
+
+  return onSnapshot(
+    q,
+    { includeMetadataChanges: true },
+    (snap) => {
+      const first = snap.docs[0];
+      onData({
+        product: first ? (first.data() as Product) : null,
+        fromCache: snap.metadata.fromCache,
+        hasPendingWrites: snap.metadata.hasPendingWrites,
+      });
+    },
+    (err) => onError(err)
+  );
+}
+
+/**
  * Creates a product and its private pricing document in one transaction.
  * Generates a unique Code 128 barcode value from counters/{workspaceId} unless a
  * custom non-duplicate barcode is supplied.

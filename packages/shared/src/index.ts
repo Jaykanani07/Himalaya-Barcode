@@ -78,6 +78,7 @@ export {
   formatGeneratedBarcode,
   getProductPricing,
   setProductArchived,
+  subscribeProductByBarcode,
   subscribeProductsPage,
   updateProduct,
 } from "./products";

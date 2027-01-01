@@ -14,6 +14,16 @@ export function mapMobileAuthError(error: unknown): string {
       return t("errorProfileNotFound");
     case "STALE_WORKSPACE_QR":
       return t("staleWorkspaceQr");
+    case "INSUFFICIENT_STOCK":
+      return t("errorInsufficientStock");
+    case "INVALID_STOCK_AMOUNT":
+      return t("errorInvalidStockAmount");
+    case "DUPLICATE_BARCODE":
+      return t("errorDuplicateBarcode");
+    case "INVALID_PRODUCT_FIELDS":
+      return t("errorMissingFields");
+    case "INVALID_PRODUCT_PRICE":
+      return t("errorInvalidProductPrice");
     case "auth/invalid-credential":
     case "auth/wrong-password":
     case "auth/user-not-found":

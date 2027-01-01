@@ -14,6 +14,8 @@ import {
   Text,
   View,
 } from "react-native";
+import { useOfflineStatus } from "../lib/useOfflineStatus";
+import { ScanScreen } from "./ScanScreen";
 
 export type MobileTabKey = "scan" | "history" | "billing" | "account";
 
@@ -47,6 +49,8 @@ export function TabNavigationShell({
 }: TabNavigationShellProps) {
   const allowedTabs = useMemo(() => getAllowedTabsForUser(user), [user]);
   const [activeTab, setActiveTab] = useState<MobileTabKey>(allowedTabs[0]);
+  const [snapshotFromCache, setSnapshotFromCache] = useState(false);
+  const isOffline = useOfflineStatus(snapshotFromCache);
 
   const effectiveTab = allowedTabs.includes(activeTab)
     ? activeTab
@@ -74,15 +78,22 @@ export function TabNavigationShell({
             {user.displayName} • {user.roleName}
           </Text>
         </View>
-        <Text style={styles.wsBadge}>{workspace.id}</Text>
+        <View style={styles.headerBadges}>
+          {isOffline ? (
+            <Text style={styles.offlineBadge}>{t("offlineBadge")}</Text>
+          ) : null}
+          <Text style={styles.wsBadge}>{workspace.id}</Text>
+        </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
         {effectiveTab === "scan" ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t("scanTabReadyTitle")}</Text>
-            <Text style={styles.cardBody}>{t("scanTabReadyBody")}</Text>
-          </View>
+          <ScanScreen
+            user={user}
+            workspace={workspace}
+            isOffline={isOffline}
+            onSnapshotCacheChange={setSnapshotFromCache}
+          />
         ) : null}
 
         {effectiveTab === "history" ? (
@@ -199,6 +210,20 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     fontSize: 12,
     fontWeight: "600",
+  },
+  headerBadges: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  offlineBadge: {
+    backgroundColor: "#fef3c7",
+    color: "#92400e",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    fontSize: 12,
+    fontWeight: "700",
   },
   content: {
     padding: 16,

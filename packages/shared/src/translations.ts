@@ -232,6 +232,27 @@ export const translations = {
   billingTabReadyTitle: "Billing",
   billingTabReadyBody:
     "Barcode billing and PDF receipts will appear here in Step 13.",
+
+  // Scan screen & stock actions (Step 10)
+  offlineBadge: "Offline",
+  offlineQueuedNotice: "Saved offline. Will sync when online.",
+  scanCodeInputPlaceholder: "Or enter barcode manually",
+  lookupBarcodeButton: "Look up",
+  scanPausedHint: "Scanned — camera paused for 1s",
+  scanPromptHint: "Point camera at a Code 128 barcode or QR",
+  productNotFoundTitle: "Product not found",
+  productNotFoundBody: "No product matches barcode",
+  createProductForBarcodeButton: "Create product",
+  stockAmountLabel: "Quantity",
+  stockNoteLabel: "Note (optional)",
+  stockNotePlaceholder: "e.g. Supplier delivery",
+  addStockButton: "Add stock",
+  removeStockButton: "Remove stock",
+  updatingStockButton: "Updating...",
+  stockAddedSuccess: "Stock added",
+  stockRemovedSuccess: "Stock removed",
+  errorInvalidStockAmount: "Quantity must be between 1 and 100,000.",
+  clearScanButton: "Clear",
 } as const;
 
 export type TranslationKey = keyof typeof translations;
