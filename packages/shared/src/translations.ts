@@ -324,6 +324,31 @@ export const translations = {
   receiptStandardLabel: "Standard PDF",
   receipt80mmLabel: "80 mm",
   receipt58mmLabel: "58 mm",
+
+  // Hardening, Backups & Release (Step 16)
+  lowStockBadge: "Low stock",
+  lowStockWarningBanner: "Low stock warning: stock is at or below alert level",
+  navBackups: "Backups & App",
+  backupsTitle: "Backups, settings & Android app",
+  backupsSubtitle:
+    "The free Firebase Spark plan has no automatic backups. Export a full JSON backup weekly and store it safely.",
+  lastBackupLabel: "Last backup",
+  neverBackedUpLabel: "Never backed up yet — download a backup now.",
+  backupOverdueLabel: "Backup is older than 7 days — download a fresh backup.",
+  exportAllDataButton: "Export all data (JSON)",
+  exportingAllDataButton: "Exporting backup...",
+  backupExportSuccess: "Full workspace backup downloaded.",
+  settingsCardTitle: "Shop settings",
+  allowNegativeStockLabel: "Allow stock to go below zero",
+  saveSettingsButton: "Save settings",
+  settingsSavedSuccess: "Settings saved.",
+  androidAppCardTitle: "Android staff app (APK)",
+  androidAppCardSubtitle:
+    "Save your EAS Build APK download URL here so staff can scan the QR code to install the Android app.",
+  androidApkUrlLabel: "Android APK download URL",
+  androidApkUrlPlaceholder: "https://expo.dev/artifacts/eas/...",
+  scanToInstallApkHint: "Scan with an Android phone camera to download the APK.",
+  noApkUrlHint: "No Android APK URL saved yet.",
 } as const;
 
 export type TranslationKey = keyof typeof translations;

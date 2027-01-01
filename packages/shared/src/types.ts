@@ -13,6 +13,8 @@ export interface Workspace {
   joinCode: string;
   qrVersion: number;
   allowNegativeStock: boolean;
+  lastBackupAt?: TimestampValue;
+  androidApkUrl?: string;
   createdAt: TimestampValue;
 }
 

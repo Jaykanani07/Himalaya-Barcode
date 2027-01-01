@@ -321,6 +321,14 @@ export function ScanScreen({
             ) : null}
           </View>
 
+          {typeof product.lowStockLevel === "number" &&
+          product.stock <= product.lowStockLevel ? (
+            <Text style={styles.lowStockWarn}>
+              {t("lowStockWarningBanner")} ({product.lowStockLevel}{" "}
+              {product.unit})
+            </Text>
+          ) : null}
+
           {canAdd || canRemove ? (
             <View style={styles.stockControls}>
               <View style={styles.rowActions}>
@@ -533,6 +541,16 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#18181b",
     marginTop: 2,
+  },
+  lowStockWarn: {
+    backgroundColor: "#fef3c7",
+    borderColor: "#fde68a",
+    borderWidth: 1,
+    color: "#92400e",
+    padding: 9,
+    borderRadius: 8,
+    fontSize: 12,
+    fontWeight: "600",
   },
   stockControls: {
     gap: 10,

@@ -72,6 +72,12 @@ function DashboardContent() {
               >
                 {t("navWorkspaceQr")}
               </Link>
+              <Link
+                href="/backups"
+                className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
+              >
+                {t("navBackups")}
+              </Link>
             </>
           ) : null}
         </div>
@@ -124,6 +130,27 @@ function DashboardContent() {
           ))}
         </div>
       </div>
+
+      {can(user, "manage_admins") ? (
+        <div className="rounded-xl border border-zinc-200 bg-white p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-900">
+              {t("lastBackupLabel")}
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-600">
+              {workspace.lastBackupAt
+                ? new Date(workspace.lastBackupAt).toLocaleString()
+                : t("neverBackedUpLabel")}
+            </p>
+          </div>
+          <Link
+            href="/backups"
+            className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700"
+          >
+            {t("navBackups")}
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

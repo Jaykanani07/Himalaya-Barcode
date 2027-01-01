@@ -121,6 +121,11 @@ export function ProtectedLayout({ children }: { children: ReactNode }) {
               {t("navWorkspaceQr")}
             </Link>
           ) : null}
+          {can(user, "manage_admins") ? (
+            <Link href="/backups" className={navLinkClass("/backups")}>
+              {t("navBackups")}
+            </Link>
+          ) : null}
           {canAny(user, ["view_all_history", "view_own_history"]) ? (
             <Link href="/history" className={navLinkClass("/history")}>
               {t("navHistory")}

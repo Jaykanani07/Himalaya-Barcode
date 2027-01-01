@@ -306,6 +306,12 @@ function ProductsContent() {
                     <span className="text-sm font-semibold text-zinc-900">
                       {product.name}
                     </span>
+                    {typeof product.lowStockLevel === "number" &&
+                    product.stock <= product.lowStockLevel ? (
+                      <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                        {t("lowStockBadge")}
+                      </span>
+                    ) : null}
                     {product.category ? (
                       <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
                         {product.category}
