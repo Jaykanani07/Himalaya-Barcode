@@ -203,6 +203,35 @@ export const translations = {
   printQrButton: "Print QR",
   qrRegeneratedSuccess:
     "Workspace QR regenerated. Previous QR codes are now invalid.",
+
+  // Mobile QR Join & Navigation (Step 9)
+  mobileJoinTitle: "Join your shop workspace",
+  mobileJoinSubtitle: "Scan the Workspace QR shown in the web admin app.",
+  cameraPermissionRequired:
+    "Camera permission is needed to scan QR codes and product barcodes.",
+  grantCameraPermissionButton: "Allow camera",
+  invalidWorkspaceQr:
+    "Invalid Workspace QR code. Scan the QR from your admin.",
+  staleWorkspaceQr:
+    "This Workspace QR has expired. Ask an admin for the latest QR.",
+  manualWorkspaceCodeToggle: "Enter Workspace ID manually",
+  manualWorkspaceCodeHint: "Enter Workspace ID or QR text",
+  continueButton: "Continue",
+  changeWorkspaceButton: "Change workspace",
+  joinedWorkspaceLabel: "Joined workspace",
+  tabScan: "Scan",
+  tabHistory: "History",
+  tabBilling: "Bill",
+  tabAccount: "Account",
+  scanTabReadyTitle: "Barcode scanner",
+  scanTabReadyBody:
+    "Your role allows scanning products. Camera barcode lookup and stock actions will be wired here in Step 10.",
+  historyTabReadyTitle: "Stock history",
+  historyTabReadyBody:
+    "Filtered stock history for your role will appear here in Step 11.",
+  billingTabReadyTitle: "Billing",
+  billingTabReadyBody:
+    "Barcode billing and PDF receipts will appear here in Step 13.",
 } as const;
 
 export type TranslationKey = keyof typeof translations;

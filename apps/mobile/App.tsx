@@ -1,115 +1,215 @@
-import { useState } from "react";
-import { getSharedCheckMessage, t, testWorkspaceRoundTrip } from "@himalaya/shared";
+import { useEffect, useRef, useState } from "react";
+import {
+  loadSessionForAuthUser,
+  signInWithWorkspaceId,
+  signOutSession,
+  t,
+  type User,
+  type Workspace,
+} from "@himalaya/shared";
 import { StatusBar } from "expo-status-bar";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { onAuthStateChanged } from "firebase/auth";
+import {
+  Platform,
+  SafeAreaView,
+  StatusBar as RNStatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { mapMobileAuthError } from "./src/lib/authErrors";
 import { getMobileFirebaseClients } from "./src/lib/firebase";
+import {
+  clearJoinedWorkspace,
+  loadJoinedWorkspace,
+  saveJoinedWorkspace,
+  type JoinedWorkspace,
+} from "./src/lib/workspaceStorage";
+import { LoginScreen } from "./src/screens/LoginScreen";
+import { QrJoinScreen } from "./src/screens/QrJoinScreen";
+import { TabNavigationShell } from "./src/screens/TabNavigationShell";
 
 export default function App() {
-  const [status, setStatus] = useState<string>("");
-  const [running, setRunning] = useState(false);
+  const [joined, setJoined] = useState<JoinedWorkspace | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [initializing, setInitializing] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
 
-  const usingEmulators =
-    process.env.EXPO_PUBLIC_USE_FIREBASE_EMULATORS === "true";
+  const authOpInFlightRef = useRef(false);
 
-  async function handleTest() {
-    setRunning(true);
-    setStatus(t("testWorkspaceRunning"));
+  useEffect(() => {
+    let active = true;
+    const clients = getMobileFirebaseClients();
+    let unsubscribeAuth = () => {};
+
+    (async () => {
+      const savedJoined = await loadJoinedWorkspace();
+      if (!active) return;
+      setJoined(savedJoined);
+
+      unsubscribeAuth = onAuthStateChanged(clients.auth, async (authUser) => {
+        if (!active || authOpInFlightRef.current) return;
+
+        if (!authUser) {
+          setUser(null);
+          setWorkspace(null);
+          setInitializing(false);
+          return;
+        }
+
+        try {
+          const session = await loadSessionForAuthUser(clients, authUser);
+          if (!active) return;
+
+          if (!session) {
+            setUser(null);
+            setWorkspace(null);
+          } else if (
+            savedJoined?.qrVersion !== null &&
+            savedJoined?.qrVersion !== undefined &&
+            session.workspace.qrVersion > savedJoined.qrVersion
+          ) {
+            await signOutSession(clients);
+            await clearJoinedWorkspace();
+            setJoined(null);
+            setUser(null);
+            setWorkspace(null);
+            setAuthError(t("staleWorkspaceQr"));
+          } else {
+            setUser(session.user);
+            setWorkspace(session.workspace);
+          }
+        } catch (err) {
+          if (active) {
+            setUser(null);
+            setWorkspace(null);
+            setAuthError(mapMobileAuthError(err));
+          }
+        } finally {
+          if (active) {
+            setInitializing(false);
+          }
+        }
+      });
+    })();
+
+    return () => {
+      active = false;
+      unsubscribeAuth();
+    };
+  }, []);
+
+  async function handleJoined(next: JoinedWorkspace) {
+    setAuthError(null);
+    await saveJoinedWorkspace(next);
+    setJoined(next);
+  }
+
+  async function handleLogin(loginId: string, password: string) {
+    if (!joined) return;
+    setAuthError(null);
+    authOpInFlightRef.current = true;
+    const clients = getMobileFirebaseClients();
+
     try {
-      const { db } = getMobileFirebaseClients();
-      const workspace = await testWorkspaceRoundTrip(
-        db,
-        "step3-mobile-workspace"
-      );
-      setStatus(
-        `${t("testWorkspaceSuccess")}: ${workspace.name} (${workspace.id})`
-      );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      setStatus(`${t("testWorkspaceFailed")}: ${message}`);
+      const session = await signInWithWorkspaceId(clients, {
+        workspaceId: joined.workspaceId,
+        loginId,
+        password,
+      });
+
+      if (
+        joined.qrVersion !== null &&
+        session.workspace.qrVersion > joined.qrVersion
+      ) {
+        await signOutSession(clients);
+        await clearJoinedWorkspace();
+        setJoined(null);
+        throw new Error("STALE_WORKSPACE_QR");
+      }
+
+      setUser(session.user);
+      setWorkspace(session.workspace);
+    } catch (err) {
+      setUser(null);
+      setWorkspace(null);
+      setAuthError(mapMobileAuthError(err));
     } finally {
-      setRunning(false);
+      authOpInFlightRef.current = false;
     }
   }
 
+  async function handleSignOut() {
+    const clients = getMobileFirebaseClients();
+    await signOutSession(clients);
+    setUser(null);
+    setWorkspace(null);
+  }
+
+  async function handleChangeWorkspace() {
+    const clients = getMobileFirebaseClients();
+    if (clients.auth.currentUser) {
+      await signOutSession(clients);
+    }
+    await clearJoinedWorkspace();
+    setUser(null);
+    setWorkspace(null);
+    setJoined(null);
+    setAuthError(null);
+  }
+
+  let screen = null;
+  if (initializing) {
+    screen = (
+      <View style={styles.center}>
+        <Text style={styles.loadingText}>{t("loadingSession")}</Text>
+      </View>
+    );
+  } else if (!joined) {
+    screen = <QrJoinScreen onJoined={handleJoined} />;
+  } else if (!user || !workspace) {
+    screen = (
+      <LoginScreen
+        joined={joined}
+        externalError={authError}
+        onLogin={handleLogin}
+        onChangeWorkspace={handleChangeWorkspace}
+      />
+    );
+  } else {
+    screen = (
+      <TabNavigationShell
+        user={user}
+        workspace={workspace}
+        onSignOut={handleSignOut}
+        onChangeWorkspace={handleChangeWorkspace}
+      />
+    );
+  }
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>{t("mobileWelcomeTitle")}</Text>
-      <Text style={styles.subtitle}>{t("step2Ready")}</Text>
-      <Text style={styles.badge}>{getSharedCheckMessage("mobile")}</Text>
-
-      <Text style={styles.mode}>
-        {usingEmulators ? t("firebaseEmulatorLabel") : t("firebaseLiveLabel")}
-      </Text>
-      <Pressable
-        style={[styles.button, running && styles.buttonDisabled]}
-        onPress={handleTest}
-        disabled={running}
-      >
-        <Text style={styles.buttonText}>
-          {running ? t("testWorkspaceRunning") : t("testWorkspaceButton")}
-        </Text>
-      </Pressable>
-      {status ? <Text style={styles.status}>{status}</Text> : null}
-
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaView style={styles.safeArea}>
+      {screen}
+      <StatusBar style="dark" />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: "#ffffff",
+    paddingTop: Platform.OS === "android" ? RNStatusBar.currentHeight ?? 0 : 0,
+  },
+  center: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: 24,
+    backgroundColor: "#fafafa",
   },
-  title: {
-    fontSize: 20,
-    fontWeight: "600",
-    marginBottom: 8,
-    textAlign: "center",
-  },
-  subtitle: {
+  loadingText: {
     fontSize: 14,
     color: "#52525b",
-    marginBottom: 12,
-  },
-  badge: {
-    fontSize: 12,
-    backgroundColor: "#f4f4f5",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 6,
-  },
-  mode: {
-    marginTop: 20,
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#3f3f46",
-  },
-  button: {
-    marginTop: 12,
-    backgroundColor: "#18181b",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  buttonText: {
-    color: "#ffffff",
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  status: {
-    marginTop: 12,
-    fontSize: 12,
-    backgroundColor: "#f4f4f5",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 6,
-    textAlign: "center",
   },
 });
