@@ -18,7 +18,8 @@ export function getWebFirebaseClients(): FirebaseClients {
     {
       enabled: process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true",
       host: process.env.NEXT_PUBLIC_FIREBASE_EMULATOR_HOST || "127.0.0.1",
-    }
+    },
+    { persistentCache: true }
   );
 
   return cachedClients;

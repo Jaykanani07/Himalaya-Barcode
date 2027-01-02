@@ -52,7 +52,8 @@ async function fetchAllInPages<T>(
       where("workspaceId", "==", workspaceId),
     ];
     if (orderField) {
-      constraints.push(orderBy(orderField));
+      // Descending matches the composite indexes in firestore.indexes.json.
+      constraints.push(orderBy(orderField, "desc"));
     }
     if (cursor) {
       constraints.push(startAfter(cursor));

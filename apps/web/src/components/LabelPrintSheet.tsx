@@ -35,13 +35,13 @@ export function LabelPrintSheet({
   }
 
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-5 print:border-0 print:p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <section className="rounded-xl border border-line bg-surface p-6 print:border-0 print:p-0">
+      <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div>
-          <h2 className="text-base font-semibold text-zinc-900">
+          <h2 className="text-heading">
             {t("printSheetTitle")}
           </h2>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted">
             {t("selectedLabelsCount")}: {expandedLabels.length}
           </p>
         </div>
@@ -50,30 +50,30 @@ export function LabelPrintSheet({
           <button
             type="button"
             onClick={onClear}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+            className="rounded-xl border border-field px-4 py-2 text-xs font-medium text-ink hover:bg-accent-soft"
           >
             {t("clearLabelsButton")}
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="rounded-lg bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-700"
+            className="rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-strong"
           >
             {t("printNowButton")}
           </button>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2 print:hidden">
+      <div className="mt-4 flex flex-wrap gap-2 print:hidden">
         {items.map((item) => (
           <div
             key={item.product.id}
-            className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs"
+            className="flex items-center gap-2 rounded-xl border border-line bg-page px-4 py-2 text-xs"
           >
-            <span className="font-medium text-zinc-800">
+            <span className="font-medium text-ink">
               {item.product.name}
             </span>
-            <label className="flex items-center gap-1 text-zinc-500">
+            <label className="flex items-center gap-2 text-muted">
               {t("labelCopiesLabel")}:
               <input
                 type="number"
@@ -86,13 +86,13 @@ export function LabelPrintSheet({
                     Math.max(1, Number(e.target.value) || 1)
                   )
                 }
-                className="w-14 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-xs text-zinc-900"
+                className="w-14 rounded border border-field bg-surface px-2 py-0 text-xs text-ink"
               />
             </label>
             <button
               type="button"
               onClick={() => onRemoveItem(item.product.id)}
-              className="text-zinc-500 hover:text-red-600"
+              className="text-muted hover:text-warn"
               aria-label={t("cancelButton")}
             >
               ×
@@ -101,11 +101,11 @@ export function LabelPrintSheet({
         ))}
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 print:mt-0 print:grid-cols-3 print:gap-2">
+      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 print:mt-0 print:grid-cols-3 print:gap-2">
         {expandedLabels.map(({ key, product }) => (
           <div
             key={key}
-            className="flex flex-col items-center justify-center rounded border border-dashed border-zinc-300 bg-white p-2 text-center break-inside-avoid print:border-zinc-400"
+            className="flex flex-col items-center justify-center rounded border border-dashed border-field bg-surface p-2 text-center break-inside-avoid print:border-zinc-400"
           >
             <BarcodeSvg
               value={product.barcode}
@@ -113,7 +113,7 @@ export function LabelPrintSheet({
               width={1.5}
               className="max-w-full"
             />
-            <p className="mt-1 line-clamp-2 text-xs font-semibold text-zinc-900">
+            <p className="mt-2 line-clamp-2 text-xs font-semibold text-ink">
               {product.name}
             </p>
           </div>

@@ -13,8 +13,18 @@ export function mapMobileAuthError(error: unknown): string {
   }
 
   switch (code) {
+    case "BILL_NEEDS_PRICE_PERMISSION":
+      return t("errorBillNeedsPrice");
+    case "unavailable":
+      return t("errorNeedsInternet");
     case "EMPTY_BILL_LINES":
       return t("errorEmptyBill");
+    case "WORKSPACE_DISABLED":
+      return t("errorWorkspaceDisabled");
+    case "ADMIN_LIMIT":
+      return t("errorAdminLimit");
+    case "EMPLOYEE_LIMIT":
+      return t("errorEmployeeLimit");
     case "USER_DISABLED":
       return t("errorUserDisabled");
     case "PROFILE_NOT_FOUND":

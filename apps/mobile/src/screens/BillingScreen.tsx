@@ -15,9 +15,7 @@ import {
 } from "@himalaya/shared";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Print from "expo-print";
-import type { DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -25,6 +23,9 @@ import {
 } from "react-native";
 import { mapMobileAuthError } from "../lib/authErrors";
 import { getMobileFirebaseClients } from "../lib/firebase";
+import { usePagedList } from "../lib/usePagedList";
+import { ScrollList, SkeletonList, Tap } from "../components/ui";
+import { colors } from "../theme";
 
 interface CartLine {
   productId: string;
@@ -41,7 +42,7 @@ interface BillingScreenProps {
 }
 
 export function BillingScreen({ user, workspace }: BillingScreenProps) {
-  const [subTab, setSubTab] = useState<"new" | "list">("new");
+  const [chosenTab, setSubTab] = useState<"new" | "list">("new");
   const [permission, requestPermission] = useCameraPermissions();
   const [scanPaused, setScanPaused] = useState(false);
   const [manualCode, setManualCode] = useState("");
@@ -55,53 +56,34 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
 
   const [activeBill, setActiveBill] = useState<Bill | null>(null);
   const [paperWidth, setPaperWidth] = useState<ReceiptFormat>("standard");
-  const [bills, setBills] = useState<Bill[]>([]);
-  const [loadingBills, setLoadingBills] = useState(false);
-  const [cursorStack, setCursorStack] = useState<
-    Array<QueryDocumentSnapshot<DocumentData> | null>
-  >([null]);
-  const [hasMore, setHasMore] = useState(false);
-  const [lastDoc, setLastDoc] =
-    useState<QueryDocumentSnapshot<DocumentData> | null>(null);
-
   const pauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanBlockedRef = useRef(false);
 
   const canSeePrices = can(user, "view_price");
-  const currentCursor = cursorStack[cursorStack.length - 1] ?? null;
+  const canCreate = canSeePrices && can(user, "create_bill");
+  const subTab = canCreate ? chosenTab : "list";
+
+  // Each visit to the list starts from the newest bill.
+  const [visit, setVisit] = useState(0);
+  const list = usePagedList<Bill>(
+    subTab === "list" ? `${workspace.id}|${visit}` : null,
+    async (cursor) => {
+      const res = await fetchBillsPage(getMobileFirebaseClients(), {
+        workspaceId: workspace.id,
+        pageSize: BILLS_PAGE_SIZE,
+        cursor,
+      });
+      return { items: res.bills, hasMore: res.hasMore, lastDoc: res.lastDoc };
+    },
+    (err) => setFeedback({ type: "err", text: mapMobileAuthError(err) })
+  );
+  const bills = list.items;
 
   useEffect(() => {
     return () => {
       if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    if (subTab !== "list") return;
-    let active = true;
-    const clients = getMobileFirebaseClients();
-    fetchBillsPage(clients, {
-      workspaceId: workspace.id,
-      pageSize: BILLS_PAGE_SIZE,
-      cursor: currentCursor,
-    })
-      .then((res) => {
-        if (!active) return;
-        setBills(res.bills);
-        setHasMore(res.hasMore);
-        setLastDoc(res.lastDoc);
-      })
-      .catch((err) => {
-        if (active) setFeedback({ type: "err", text: mapMobileAuthError(err) });
-      })
-      .finally(() => {
-        if (active) setLoadingBills(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [subTab, workspace.id, currentCursor]);
 
   async function addBarcodeToBill(rawCode: string) {
     const code = rawCode.trim();
@@ -224,12 +206,12 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
   if (activeBill) {
     return (
       <View style={styles.container}>
-        <Pressable
+        <Tap
           style={styles.backBtn}
           onPress={() => setActiveBill(null)}
         >
           <Text style={styles.backBtnText}>{t("backToBillsButton")}</Text>
-        </Pressable>
+        </Tap>
 
         <View style={styles.card}>
           <Text style={styles.title}>
@@ -274,7 +256,7 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
                     ? t("receipt80mmLabel")
                     : t("receipt58mmLabel");
               return (
-                <Pressable
+                <Tap
                   key={fmt}
                   style={[styles.subTab, selected && styles.subTabActive]}
                   onPress={() => setPaperWidth(fmt)}
@@ -287,17 +269,17 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
                   >
                     {label}
                   </Text>
-                </Pressable>
+                </Tap>
               );
             })}
           </View>
 
-          <Pressable
+          <Tap
             style={styles.primaryButton}
             onPress={() => void handlePrintBill(activeBill)}
           >
             <Text style={styles.primaryButtonText}>{t("printPdfButton")}</Text>
-          </Pressable>
+          </Tap>
         </View>
       </View>
     );
@@ -306,8 +288,8 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
   return (
     <View style={styles.container}>
       <View style={styles.subTabRow}>
-        <Pressable
-          style={[styles.subTab, subTab === "new" && styles.subTabActive]}
+        <Tap
+          style={[styles.subTab, subTab === "new" && styles.subTabActive, !canCreate && styles.hidden]}
           onPress={() => setSubTab("new")}
         >
           <Text
@@ -318,12 +300,11 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
           >
             {t("newBillTab")}
           </Text>
-        </Pressable>
-        <Pressable
+        </Tap>
+        <Tap
           style={[styles.subTab, subTab === "list" && styles.subTabActive]}
           onPress={() => {
-            setLoadingBills(true);
-            setCursorStack([null]);
+            setVisit((n) => n + 1);
             setSubTab("list");
           }}
         >
@@ -335,7 +316,7 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
           >
             {t("billsListTab")}
           </Text>
-        </Pressable>
+        </Tap>
       </View>
 
       {feedback ? (
@@ -354,14 +335,14 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
           {!permission?.granted ? (
             <View style={styles.card}>
               <Text style={styles.muted}>{t("cameraPermissionRequired")}</Text>
-              <Pressable
+              <Tap
                 style={styles.primaryButton}
                 onPress={() => void requestPermission()}
               >
                 <Text style={styles.primaryButtonText}>
                   {t("grantCameraPermissionButton")}
                 </Text>
-              </Pressable>
+              </Tap>
             </View>
           ) : (
             <View style={styles.cameraCard}>
@@ -389,14 +370,14 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
               value={manualCode}
               onChangeText={setManualCode}
             />
-            <Pressable
+            <Tap
               style={styles.lookupBtn}
               onPress={() => void addBarcodeToBill(manualCode)}
             >
               <Text style={styles.lookupBtnText}>
                 {t("lookupBarcodeButton")}
               </Text>
-            </Pressable>
+            </Tap>
           </View>
 
           <TextInput
@@ -421,19 +402,19 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
                     </Text>
                   </View>
                   <View style={styles.qtyControls}>
-                    <Pressable
+                    <Tap
                       style={styles.qtyBtn}
                       onPress={() => updateQty(line.productId, -1)}
                     >
                       <Text style={styles.qtyBtnText}>-</Text>
-                    </Pressable>
+                    </Tap>
                     <Text style={styles.qtyText}>{line.quantity}</Text>
-                    <Pressable
+                    <Tap
                       style={styles.qtyBtn}
                       onPress={() => updateQty(line.productId, 1)}
                     >
                       <Text style={styles.qtyBtnText}>+</Text>
-                    </Pressable>
+                    </Tap>
                   </View>
                 </View>
               ))
@@ -445,7 +426,7 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
               </Text>
             ) : null}
 
-            <Pressable
+            <Tap
               style={[styles.primaryButton, saving && styles.disabled]}
               disabled={saving}
               onPress={() => void handleFinishBill()}
@@ -453,21 +434,24 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
               <Text style={styles.primaryButtonText}>
                 {saving ? t("finishingBillButton") : t("finishBillButton")}
               </Text>
-            </Pressable>
+            </Tap>
           </View>
         </>
       ) : (
         <View style={styles.listWrap}>
-          {loadingBills ? (
-            <View style={styles.card}>
-              <Text style={styles.muted}>{t("loadingText")}</Text>
-            </View>
+          {list.loading ? (
+            <SkeletonList />
           ) : bills.length === 0 ? (
             <View style={styles.card}>
               <Text style={styles.muted}>{t("noBillsFound")}</Text>
             </View>
           ) : (
-            bills.map((b) => (
+            <ScrollList
+              hasMore={list.hasMore}
+              loadingMore={list.loadingMore}
+              onEndReached={list.loadMore}
+            >
+              {bills.map((b) => (
               <View key={b.id} style={styles.billRowCard}>
                 <View style={styles.flexOne}>
                   <Text style={styles.lineName}>
@@ -481,52 +465,16 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
                     {canSeePrices ? ` • ${b.total.toFixed(2)}` : ""}
                   </Text>
                 </View>
-                <Pressable
+                <Tap
                   style={styles.openBtn}
                   onPress={() => setActiveBill(b)}
                 >
                   <Text style={styles.openBtnText}>{t("reopenBillButton")}</Text>
-                </Pressable>
+                </Tap>
               </View>
-            ))
+              ))}
+            </ScrollList>
           )}
-
-          <View style={styles.pager}>
-            <Text style={styles.muted}>
-              {t("pageLabel")} {cursorStack.length}
-            </Text>
-            <View style={styles.rowGap}>
-              <Pressable
-                style={[
-                  styles.openBtn,
-                  cursorStack.length <= 1 && styles.disabled,
-                ]}
-                disabled={cursorStack.length <= 1}
-                onPress={() => {
-                  setLoadingBills(true);
-                  setCursorStack((p) => p.slice(0, -1));
-                }}
-              >
-                <Text style={styles.openBtnText}>
-                  {t("previousPageButton")}
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.openBtn,
-                  (!hasMore || !lastDoc) && styles.disabled,
-                ]}
-                disabled={!hasMore || !lastDoc}
-                onPress={() => {
-                  if (!lastDoc) return;
-                  setLoadingBills(true);
-                  setCursorStack((p) => [...p, lastDoc]);
-                }}
-              >
-                <Text style={styles.openBtnText}>{t("nextPageButton")}</Text>
-              </Pressable>
-            </View>
-          </View>
         </View>
       )}
     </View>
@@ -534,143 +482,144 @@ export function BillingScreen({ user, workspace }: BillingScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 12, paddingBottom: 24 },
+  container: { gap: 16, paddingBottom: 24 },
   subTabRow: { flexDirection: "row", gap: 8 },
+  hidden: { display: "none" },
   subTab: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "#d4d4d8",
-    backgroundColor: "#ffffff",
+    borderColor: colors.field,
+    backgroundColor: colors.surface,
     borderRadius: 8,
     paddingVertical: 9,
     alignItems: "center",
   },
-  subTabActive: { backgroundColor: "#18181b", borderColor: "#18181b" },
-  subTabText: { fontSize: 13, fontWeight: "600", color: "#3f3f46" },
-  subTabTextActive: { color: "#ffffff" },
-  feedback: { borderRadius: 8, padding: 10, fontSize: 13, borderWidth: 1 },
+  subTabActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  subTabText: { fontSize: 13, fontWeight: "600", color: colors.ink },
+  subTabTextActive: { color: colors.surface },
+  feedback: { borderRadius: 8, padding: 8, fontSize: 13, borderWidth: 1 },
   feedbackOk: {
-    backgroundColor: "#ecfdf5",
-    borderColor: "#a7f3d0",
-    color: "#065f46",
+    backgroundColor: colors.accentSoft,
+    borderColor: colors.line,
+    color: colors.accent,
   },
   feedbackErr: {
-    backgroundColor: "#fef2f2",
-    borderColor: "#fecaca",
-    color: "#b91c1c",
+    backgroundColor: "#fbeeeb",
+    borderColor: colors.line,
+    color: colors.warn,
   },
   cameraCard: {
     borderRadius: 12,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#e4e4e7",
-    backgroundColor: "#18181b",
+    borderColor: colors.line,
+    backgroundColor: colors.ink,
   },
   camera: { height: 170, width: "100%" },
   cameraHint: {
-    color: "#f4f4f5",
+    color: colors.surface,
     fontSize: 12,
     textAlign: "center",
-    paddingVertical: 7,
+    paddingVertical: 8,
   },
   rowGap: { flexDirection: "row", gap: 8, alignItems: "center" },
   flexOne: { flex: 1 },
   input: {
-    backgroundColor: "#ffffff",
-    borderColor: "#d4d4d8",
+    backgroundColor: colors.surface,
+    borderColor: colors.field,
     borderWidth: 1,
     borderRadius: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 9,
     fontSize: 14,
-    color: "#18181b",
+    color: colors.ink,
   },
   lookupBtn: {
-    backgroundColor: "#18181b",
+    backgroundColor: colors.accent,
     borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
-  lookupBtnText: { color: "#ffffff", fontSize: 13, fontWeight: "600" },
+  lookupBtnText: { color: colors.surface, fontSize: 13, fontWeight: "600" },
   card: {
-    backgroundColor: "#ffffff",
-    borderColor: "#e4e4e7",
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
     borderWidth: 1,
     borderRadius: 12,
-    padding: 14,
-    gap: 10,
+    padding: 16,
+    gap: 8,
   },
-  title: { fontSize: 19, fontWeight: "700", color: "#18181b" },
-  sectionTitle: { fontSize: 15, fontWeight: "700", color: "#18181b" },
-  muted: { fontSize: 12, color: "#52525b" },
+  title: { fontSize: 19, fontWeight: "700", color: colors.ink },
+  sectionTitle: { fontSize: 15, fontWeight: "700", color: colors.ink },
+  muted: { fontSize: 12, color: colors.muted },
   cartRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#f4f4f5",
+    borderBottomColor: colors.line,
     paddingBottom: 8,
   },
-  lineName: { fontSize: 14, fontWeight: "600", color: "#18181b" },
-  linePrice: { fontSize: 14, fontWeight: "700", color: "#18181b" },
+  lineName: { fontSize: 14, fontWeight: "600", color: colors.ink },
+  linePrice: { fontSize: 14, fontWeight: "700", color: colors.ink },
   qtyControls: { flexDirection: "row", alignItems: "center", gap: 8 },
   qtyBtn: {
     width: 30,
     height: 30,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: "#d4d4d8",
+    borderColor: colors.field,
     alignItems: "center",
     justifyContent: "center",
   },
-  qtyBtnText: { fontSize: 16, fontWeight: "700", color: "#18181b" },
+  qtyBtnText: { fontSize: 16, fontWeight: "700", color: colors.ink },
   qtyText: { fontSize: 14, fontWeight: "700", minWidth: 20, textAlign: "center" },
   totalText: {
     fontSize: 17,
     fontWeight: "700",
-    color: "#18181b",
+    color: colors.ink,
     textAlign: "right",
   },
   primaryButton: {
-    backgroundColor: "#18181b",
-    paddingVertical: 11,
+    backgroundColor: colors.accent,
+    paddingVertical: 8,
     borderRadius: 8,
     alignItems: "center",
   },
-  primaryButtonText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
+  primaryButtonText: { color: colors.surface, fontSize: 14, fontWeight: "600" },
   disabled: { opacity: 0.45 },
   backBtn: {
     alignSelf: "flex-start",
     borderWidth: 1,
-    borderColor: "#d4d4d8",
-    backgroundColor: "#ffffff",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    borderColor: colors.field,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 8,
   },
-  backBtnText: { fontSize: 12, fontWeight: "600", color: "#18181b" },
-  linesBox: { gap: 6, borderTopWidth: 1, borderTopColor: "#f4f4f5", paddingTop: 8 },
+  backBtnText: { fontSize: 12, fontWeight: "600", color: colors.ink },
+  linesBox: { gap: 8, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 },
   lineRow: { flexDirection: "row", justifyContent: "space-between" },
   listWrap: { gap: 8 },
   billRowCard: {
-    backgroundColor: "#ffffff",
-    borderColor: "#e4e4e7",
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
     borderWidth: 1,
     borderRadius: 10,
-    padding: 12,
+    padding: 16,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
   },
   openBtn: {
     borderWidth: 1,
-    borderColor: "#d4d4d8",
-    backgroundColor: "#ffffff",
+    borderColor: colors.field,
+    backgroundColor: colors.surface,
     borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
-  openBtnText: { fontSize: 12, fontWeight: "600", color: "#18181b" },
+  openBtnText: { fontSize: 12, fontWeight: "600", color: colors.ink },
   pager: {
     flexDirection: "row",
     justifyContent: "space-between",

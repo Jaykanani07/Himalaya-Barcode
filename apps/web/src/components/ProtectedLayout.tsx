@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { APP_NAME, can, canAny, t } from "@himalaya/shared";
+import { BrandMark, Icon, type IconName } from "@/components/Icon";
+import { Skeleton, SkeletonList } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 
 interface ProtectedLayoutProps {
@@ -45,15 +47,17 @@ export function ProtectedLayout({
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 text-base text-zinc-600">
-        {t("loadingSession")}
+      <div className="mx-auto min-h-screen max-w-5xl space-y-6 p-6 md:p-8">
+        <Skeleton className="h-10 w-1/3" />
+        <Skeleton className="h-40 w-full" />
+        <SkeletonList rows={4} />
       </div>
     );
   }
 
   if (!user || (!isSuperAdmin && !workspace)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 text-base text-zinc-600">
+      <div className="flex min-h-screen items-center justify-center bg-page px-4 text-base text-muted">
         {t("redirectingToLogin")}
       </div>
     );
@@ -75,105 +79,128 @@ export function ProtectedLayout({
     if (canAny(user, ["edit_product", "scan_product"])) {
       navItems.push({ href: "/products", label: t("navProducts") });
     }
-    if (can(user, "create_bill")) {
+    if (canAny(user, ["create_bill", "view_bills"]) && can(user, "view_price")) {
       navItems.push({ href: "/billing", label: t("navBilling") });
     }
     if (canAny(user, ["view_all_history", "view_own_history"])) {
       navItems.push({ href: "/history", label: t("navHistory") });
     }
-    if (canAny(user, ["manage_employees", "manage_admins"])) {
+    if (canAny(user, ["view_team", "manage_admins"])) {
       navItems.push({ href: "/team", label: t("navTeam") });
     }
     if (can(user, "manage_admins")) {
       navItems.push({ href: "/roles", label: t("navRoles") });
-      navItems.push({ href: "/backups", label: t("navBackups") });
       navItems.push({ href: "/workspace-qr", label: t("navWorkspaceQr") });
+    }
+    if (can(user, "download_backup")) {
+      navItems.push({ href: "/backups", label: t("navBackups") });
     }
   }
 
-  const bottomPrimaryHrefs = new Set(
-    workspace
-      ? ["/", "/scan", "/billing"]
-      : ["/workspaces"]
+  // Phone bottom bar: Scan sits in the middle, everything else is under Menu.
+  const bottomOrder = workspace
+    ? ["/", "/products", "/scan", "/billing"]
+    : ["/workspaces"];
+  const mobilePrimaryItems = bottomOrder.flatMap((href) =>
+    navItems.filter((item) => item.href === href)
   );
-  const mobilePrimaryItems = navItems
-    .filter((item) => bottomPrimaryHrefs.has(item.href))
-    .slice(0, 3);
   const mobileMoreItems = navItems.filter(
     (item) => !mobilePrimaryItems.some((p) => p.href === item.href)
   );
   const mobileShortLabel = (item: NavItem) =>
     item.href === "/" ? "Home" : item.label;
 
+  const iconFor = (href: string): IconName =>
+    href === "/" ? "home" : href === "/workspace-qr" ? "qr" : (href.slice(1) as IconName);
+
   const isActive = (href: string) => {
     if (href === "/workspaces" && isWorkspacesHome) return true;
     return normalizedPath === href;
   };
 
+  const offlineBadge = isOffline ? (
+    <span className="rounded-full bg-warn-soft px-2 py-0 text-xs font-semibold text-warn">
+      {t("offlineBadge")}
+    </span>
+  ) : null;
+
   return (
-    <div className="min-h-screen overflow-x-hidden bg-zinc-50 text-zinc-900 print:bg-white">
-      <header className="border-b border-zinc-200 bg-white print:hidden">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="min-w-0">
-            <Link
-              href={workspace ? "/" : "/workspaces"}
-              className="block truncate text-lg font-bold tracking-tight text-zinc-900"
-            >
-              {workspace ? workspace.name : APP_NAME}
-            </Link>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2">
-              {workspace ? (
-                <span className="text-sm text-zinc-500">{APP_NAME}</span>
-              ) : null}
-              {isOffline ? (
-                <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
-                  {t("offlineBadge")}
-                </span>
-              ) : null}
-            </div>
-          </div>
+    <div className="min-h-screen overflow-x-hidden bg-page text-ink md:pl-24 lg:pl-60 print:bg-white print:pl-0">
+      {/* Tablet: slim icon rail. Computer: full side menu. */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-24 flex-col border-r border-line bg-surface md:flex lg:w-60 print:hidden">
+        <Link
+          href={workspace ? "/" : "/workspaces"}
+          className="flex items-center justify-center gap-4 px-4 py-6 lg:justify-start"
+        >
+          <BrandMark className="h-6 text-accent" />
+          <span className="hidden truncate text-base font-semibold lg:block">
+            {workspace ? workspace.name : APP_NAME}
+          </span>
+        </Link>
 
-          <div className="flex shrink-0 items-center gap-3">
-            <div className="hidden text-right text-sm sm:block">
-              <p className="font-medium text-zinc-900">{user.displayName}</p>
-              <p className="text-zinc-500">{user.roleName}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="min-h-[44px] rounded-xl border border-zinc-300 bg-white px-4 py-2 text-base font-medium text-zinc-800 transition-colors hover:bg-zinc-100"
-            >
-              {t("signOutButton")}
-            </button>
-          </div>
-        </div>
-
-        <nav className="mx-auto hidden max-w-5xl flex-wrap gap-2 border-t border-zinc-100 px-4 py-2 sm:px-6 md:flex">
+        <nav className="flex-1 space-y-2 overflow-y-auto px-2 lg:px-4">
           {navItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className={`inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-base font-medium transition-colors ${
+              aria-current={isActive(item.href) ? "page" : undefined}
+              className={`flex min-h-12 flex-col items-center justify-center gap-2 rounded-xl px-2 py-2 text-center text-xs font-medium transition-colors lg:flex-row lg:justify-start lg:gap-4 lg:px-4 lg:text-sm ${
                 isActive(item.href)
-                  ? "bg-zinc-900 text-white"
-                  : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900"
+                  ? "bg-accent-soft text-accent"
+                  : "text-muted hover:bg-page hover:text-ink"
               }`}
             >
+              <Icon name={iconFor(item.href)} />
               {item.label}
             </Link>
           ))}
         </nav>
+
+        <div className="space-y-2 border-t border-line p-2 lg:p-4">
+          {offlineBadge}
+          <div className="hidden px-2 text-sm lg:block">
+            <p className="truncate font-medium">{user.displayName}</p>
+            <p className="truncate text-muted">{user.roleName}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="min-h-12 w-full rounded-xl border border-field bg-surface px-2 text-sm font-medium hover:bg-accent-soft"
+          >
+            {t("signOutButton")}
+          </button>
+        </div>
+      </aside>
+
+      <header className="flex items-center justify-between gap-4 border-b border-line bg-surface px-4 py-4 md:hidden print:hidden">
+        <Link
+          href={workspace ? "/" : "/workspaces"}
+          className="flex min-w-0 items-center gap-2"
+        >
+          <BrandMark className="h-5 text-accent" />
+          <span className="truncate text-base font-semibold">
+            {workspace ? workspace.name : APP_NAME}
+          </span>
+          {offlineBadge}
+        </Link>
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="min-h-12 shrink-0 rounded-xl px-4 text-sm font-medium text-muted hover:bg-accent-soft"
+        >
+          {t("signOutButton")}
+        </button>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-6 pb-28 sm:px-6 md:py-8 md:pb-8 print:p-0">
+      <main className="mx-auto max-w-5xl px-4 py-6 pb-28 sm:px-6 md:px-8 md:py-8 print:p-0">
         {needsWorkspace ? (
-          <div className="rounded-2xl border border-zinc-200 bg-white p-6 space-y-4">
-            <p className="text-base text-zinc-700">
+          <div className="rounded-2xl border border-line bg-surface p-6 space-y-4">
+            <p className="text-base text-ink">
               {t("noWorkspaceSelectedNotice")}
             </p>
             <Link
               href="/workspaces"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-zinc-900 px-5 py-2.5 text-base font-semibold text-white hover:bg-zinc-700"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-accent px-6 py-2 text-base font-semibold text-white hover:bg-accent-strong"
             >
               {t("navWorkspaces")}
             </Link>
@@ -189,20 +216,20 @@ export function ProtectedLayout({
           onClick={() => setMenuOpen(false)}
         >
           <div
-            className="rounded-t-2xl bg-white p-5 pb-8 shadow-xl space-y-3"
+            className="rounded-t-2xl bg-surface p-6 pb-8 shadow-xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+            <div className="flex items-center justify-between border-b border-line pb-4">
               <div>
-                <p className="text-base font-semibold text-zinc-900">
+                <p className="text-heading">
                   {user.displayName}
                 </p>
-                <p className="text-sm text-zinc-500">{user.roleName}</p>
+                <p className="text-sm text-muted">{user.roleName}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}
-                className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700"
+                className="min-h-12 rounded-xl border border-field px-4 py-2 text-base font-medium text-ink"
               >
                 {t("closeMenuButton")}
               </button>
@@ -214,12 +241,13 @@ export function ProtectedLayout({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className={`flex min-h-[48px] items-center rounded-xl px-4 text-base font-medium ${
+                  className={`flex min-h-12 items-center gap-4 rounded-xl px-4 text-base font-medium ${
                     isActive(item.href)
-                      ? "bg-zinc-900 text-white"
-                      : "bg-zinc-50 text-zinc-900 hover:bg-zinc-100"
+                      ? "bg-accent-soft text-accent"
+                      : "bg-page text-ink hover:bg-accent-soft"
                   }`}
                 >
+                  <Icon name={iconFor(item.href)} />
                   {item.label}
                 </Link>
               ))}
@@ -230,31 +258,39 @@ export function ProtectedLayout({
 
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white md:hidden print:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
-        <div className="flex items-stretch justify-around gap-1 px-2 py-2">
+        <div className="flex items-end justify-around px-2 py-2">
           {mobilePrimaryItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => setMenuOpen(false)}
-              className={`flex min-h-[48px] flex-1 items-center justify-center rounded-xl px-2 text-center text-base font-semibold ${
-                isActive(item.href)
-                  ? "bg-zinc-900 text-white"
-                  : "text-zinc-700 hover:bg-zinc-100"
+              aria-current={isActive(item.href) ? "page" : undefined}
+              className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-0 text-xs font-medium ${
+                isActive(item.href) ? "text-accent" : "text-muted"
               }`}
             >
+              {item.href === "/scan" ? (
+                <span className="-mt-6 flex h-14 w-14 items-center justify-center rounded-2xl border-4 border-surface bg-accent text-white">
+                  <Icon name="scan" className="h-6 w-6" />
+                </span>
+              ) : (
+                <Icon name={iconFor(item.href)} />
+              )}
               {mobileShortLabel(item)}
             </Link>
           ))}
           {mobileMoreItems.length > 0 ? (
             <button
               type="button"
+              aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
-              className={`flex min-h-[48px] flex-1 items-center justify-center rounded-xl px-2 text-center text-base font-semibold ${
-                menuOpen ? "bg-zinc-900 text-white" : "text-zinc-700"
+              className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-0 text-xs font-medium ${
+                menuOpen ? "text-accent" : "text-muted"
               }`}
             >
+              <Icon name="menu" />
               {t("openMenuButton")}
             </button>
           ) : null}

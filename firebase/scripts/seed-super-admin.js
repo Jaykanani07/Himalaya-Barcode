@@ -266,14 +266,18 @@ async function seedSuperAdmin() {
   console.log(`Super admin created for User ID "${userId}" (custom claims set).`);
 }
 
-seedSuperAdmin().catch((err) => {
-  console.error("Failed to seed super admin:", err?.message || err);
-  if (
-    String(err?.message || "").includes("Could not load the default credentials")
-  ) {
-    console.error(
-      "Set GOOGLE_APPLICATION_CREDENTIALS or place a Firebase Admin service account JSON (gitignored) in the repo root or firebase/, or pass --emulator for local emulators."
-    );
-  }
-  process.exit(1);
-});
+if (require.main === module) {
+  seedSuperAdmin().catch((err) => {
+    console.error("Failed to seed super admin:", err?.message || err);
+    if (
+      String(err?.message || "").includes("Could not load the default credentials")
+    ) {
+      console.error(
+        "Set GOOGLE_APPLICATION_CREDENTIALS or place a Firebase Admin service account JSON (gitignored) in the repo root or firebase/, or pass --emulator for local emulators."
+      );
+    }
+    process.exit(1);
+  });
+}
+
+module.exports = { initAdminApp, normalizeLoginId };

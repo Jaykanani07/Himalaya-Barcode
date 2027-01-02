@@ -65,48 +65,48 @@ function WorkspaceQrContent() {
   return (
     <div className="space-y-6">
       <div className="print:hidden">
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-headline">
           {t("workspaceQrTitle")}
         </h1>
-        <p className="mt-1 text-base text-zinc-600">{t("workspaceQrOptionalHint")}</p>
+        <p className="mt-2 text-base text-muted">{t("workspaceQrOptionalHint")}</p>
       </div>
 
       {feedback ? (
         <div
           role="status"
-          className={`rounded-xl border px-4 py-3 text-base print:hidden ${
+          className={`rounded-xl border px-4 py-4 text-base print:hidden ${
             feedback.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-700"
+              ? "border-line bg-accent-soft text-ink"
+              : "border-line bg-warn-soft text-warn"
           }`}
         >
           {feedback.text}
         </div>
       ) : null}
 
-      <div className="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-6 text-center print:border-0">
-        <p className="text-lg font-semibold text-zinc-900">{workspace.name}</p>
-        <p className="mt-1 text-sm text-zinc-500">
+      <div className="flex flex-col items-center rounded-2xl border border-line bg-surface p-6 text-center print:border-0">
+        <p className="text-heading">{workspace.name}</p>
+        <p className="mt-2 text-sm text-muted">
           {t("workspaceQrVersionLabel")}: v{workspace.qrVersion}
         </p>
 
-        <div className="mt-5 rounded-xl border border-zinc-200 bg-white p-4">
+        <div className="mt-6 rounded-xl border border-line bg-surface p-4">
           <canvas ref={canvasRef} aria-label={qrPayload} />
         </div>
 
-        <p className="mt-4 text-xs text-zinc-500">
+        <p className="mt-4 text-xs text-muted">
           {t("workspaceQrPayloadLabel")}:{" "}
-          <code className="rounded bg-zinc-100 px-2 py-0.5 font-mono text-zinc-800">
+          <code className="rounded bg-page px-2 py-0 font-mono text-ink">
             {qrPayload}
           </code>
         </p>
 
-        <div className="mt-6 flex flex-wrap justify-center gap-3 print:hidden">
+        <div className="mt-6 flex flex-wrap justify-center gap-4 print:hidden">
           <button
             type="button"
             disabled={regenerating}
             onClick={() => void handleRegenerate()}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50"
+            className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong disabled:opacity-50"
           >
             {regenerating
               ? t("regeneratingQrButton")
@@ -115,7 +115,7 @@ function WorkspaceQrContent() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100"
+            className="rounded-xl border border-field px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-accent-soft"
           >
             {t("printQrButton")}
           </button>

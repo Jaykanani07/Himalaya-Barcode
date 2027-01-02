@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import dynamic from "next/dynamic";
 import {
   BILLS_PAGE_SIZE,
   can,
-  canAny,
   createBillTransaction,
   fetchBillsPage,
   findProductByBarcode,
@@ -14,14 +14,19 @@ import {
   type Bill,
   type Product,
 } from "@himalaya/shared";
-import type { DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 import { AccessDenied } from "@/components/AccessDenied";
 import { BillReceiptView } from "@/components/BillReceiptView";
 import { ProtectedLayout } from "@/components/ProtectedLayout";
-import { WebBarcodeScanner } from "@/components/WebBarcodeScanner";
+import {
+  EmptyState,
+  ScrollList,
+  Skeleton,
+  SkeletonList,
+} from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { mapAuthError } from "@/lib/authErrors";
 import { getWebFirebaseClients } from "@/lib/firebase";
+import { usePagedList } from "@/lib/usePagedList";
 
 interface CartLine {
   productId: string;
@@ -32,10 +37,15 @@ interface CartLine {
   availableStock: number;
 }
 
+const WebBarcodeScanner = dynamic(
+  () => import("@/components/WebBarcodeScanner").then((m) => m.WebBarcodeScanner),
+  { ssr: false, loading: () => <Skeleton className="h-24 w-full" /> }
+);
+
 function BillingContent() {
   const { user, workspace } = useAuth();
 
-  const [tab, setTab] = useState<"new" | "list">("new");
+  const [chosenTab, setTab] = useState<"new" | "list">("new");
   const [searchText, setSearchText] = useState("");
   const [matches, setMatches] = useState<Product[]>([]);
   const [customerName, setCustomerName] = useState("");
@@ -47,46 +57,25 @@ function BillingContent() {
   } | null>(null);
 
   const [activeBill, setActiveBill] = useState<Bill | null>(null);
-  const [bills, setBills] = useState<Bill[]>([]);
-  const [loadingBills, setLoadingBills] = useState(false);
-  const [cursorStack, setCursorStack] = useState<
-    Array<QueryDocumentSnapshot<DocumentData> | null>
-  >([null]);
-  const [hasMore, setHasMore] = useState(false);
-  const [lastDoc, setLastDoc] =
-    useState<QueryDocumentSnapshot<DocumentData> | null>(null);
-
-  const canAccess = canAny(user, ["create_bill", "view_all_history"]);
-  const canCreateBill = can(user, "create_bill");
   const canSeePrices = can(user, "view_price");
-  const currentCursor = cursorStack[cursorStack.length - 1] ?? null;
+  const canAccess =
+    canSeePrices && can(user, "view_bills");
+  const canCreateBill = canSeePrices && can(user, "create_bill");
+  const tab = canCreateBill ? chosenTab : "list";
 
-  useEffect(() => {
-    if (!workspace || !canAccess || tab !== "list") return;
-    let active = true;
-    const clients = getWebFirebaseClients();
-    fetchBillsPage(clients, {
-      workspaceId: workspace.id,
-      pageSize: BILLS_PAGE_SIZE,
-      cursor: currentCursor,
-    })
-      .then((res) => {
-        if (!active) return;
-        setBills(res.bills);
-        setHasMore(res.hasMore);
-        setLastDoc(res.lastDoc);
-      })
-      .catch((err) => {
-        if (active) setFeedback({ type: "err", text: mapAuthError(err) });
-      })
-      .finally(() => {
-        if (active) setLoadingBills(false);
+  const list = usePagedList<Bill>(
+    workspace && canAccess && tab === "list" ? workspace.id : null,
+    async (cursor) => {
+      const res = await fetchBillsPage(getWebFirebaseClients(), {
+        workspaceId: workspace!.id,
+        pageSize: BILLS_PAGE_SIZE,
+        cursor,
       });
-
-    return () => {
-      active = false;
-    };
-  }, [workspace, canAccess, tab, currentCursor]);
+      return { items: res.bills, hasMore: res.hasMore, lastDoc: res.lastDoc };
+    },
+    (err) => setFeedback({ type: "err", text: mapAuthError(err) })
+  );
+  const bills = list.items;
 
   if (!user || !workspace) return null;
   if (!canAccess) return <AccessDenied />;
@@ -231,8 +220,8 @@ function BillingContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-headline">
           {t("billingTitle")}
         </h1>
         <div className="flex gap-2">
@@ -240,10 +229,10 @@ function BillingContent() {
             <button
               type="button"
               onClick={() => setTab("new")}
-              className={`min-h-[44px] rounded-xl px-4 py-2 text-base font-medium ${
+              className={`min-h-12 rounded-xl px-4 py-2 text-base font-medium ${
                 tab === "new"
-                  ? "bg-zinc-900 text-white"
-                  : "border border-zinc-300 bg-white text-zinc-700"
+                  ? "bg-accent text-white"
+                  : "border border-field bg-surface text-ink"
               }`}
             >
               {t("newBillTab")}
@@ -252,14 +241,12 @@ function BillingContent() {
           <button
             type="button"
             onClick={() => {
-              setLoadingBills(true);
-              setCursorStack([null]);
               setTab("list");
             }}
-            className={`min-h-[44px] rounded-xl px-4 py-2 text-base font-medium ${
+            className={`min-h-12 rounded-xl px-4 py-2 text-base font-medium ${
               tab === "list"
-                ? "bg-zinc-900 text-white"
-                : "border border-zinc-300 bg-white text-zinc-700"
+                ? "bg-accent text-white"
+                : "border border-field bg-surface text-ink"
             }`}
           >
             {t("billsListTab")}
@@ -270,10 +257,10 @@ function BillingContent() {
       {feedback ? (
         <div
           role="status"
-          className={`rounded-lg border px-4 py-2.5 text-sm ${
+          className={`rounded-xl border px-4 py-2 text-sm ${
             feedback.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-700"
+              ? "border-line bg-accent-soft text-ink"
+              : "border-line bg-warn-soft text-warn"
           }`}
         >
           {feedback.text}
@@ -284,28 +271,28 @@ function BillingContent() {
         <div className="space-y-4">
           <WebBarcodeScanner onScan={(code) => void handleBarcodeScan(code)} />
 
-          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-2">
             <div className="relative">
               <input
                 type="text"
                 placeholder={t("billAddProductPlaceholder")}
                 value={searchText}
                 onChange={(e) => void handleSearchChange(e.target.value)}
-                className="min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
+                className="min-h-12 w-full rounded-xl border border-field px-4 py-4 text-base focus:border-accent focus:outline-none"
               />
               {matches.length > 0 ? (
-                <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-zinc-200 bg-white shadow-lg">
+                <div className="absolute z-20 mt-2 max-h-56 w-full overflow-auto rounded-xl border border-line bg-surface shadow-lg">
                   {matches.map((p) => (
                     <button
                       key={p.id}
                       type="button"
                       onClick={() => void addProductToCart(p)}
-                      className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-base hover:bg-zinc-100"
+                      className="flex min-h-12 w-full items-center justify-between gap-2 px-4 py-2 text-left text-base hover:bg-accent-soft"
                     >
-                      <span className="font-medium text-zinc-900">
+                      <span className="font-medium text-ink">
                         {p.name}
                       </span>
-                      <span className="font-mono text-sm text-zinc-500">
+                      <span className="font-mono text-sm text-muted">
                         {p.barcode} ({p.stock} {p.unit})
                       </span>
                     </button>
@@ -319,28 +306,28 @@ function BillingContent() {
               placeholder={t("customerNamePlaceholder")}
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
-              className="min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
+              className="min-h-12 w-full rounded-xl border border-field px-4 py-4 text-base focus:border-accent focus:outline-none"
             />
           </div>
 
-          <section className="rounded-xl border border-zinc-200 bg-white p-5">
-            <h2 className="text-base font-semibold text-zinc-900">
+          <section className="rounded-xl border border-line bg-surface p-6">
+            <h2 className="text-heading">
               {t("billLinesTitle")}
             </h2>
             {cart.length === 0 ? (
-              <p className="mt-3 text-sm text-zinc-500">{t("billEmptyLines")}</p>
+              <p className="mt-4 text-sm text-muted">{t("billEmptyLines")}</p>
             ) : (
-              <div className="mt-3 divide-y divide-zinc-100">
+              <div className="mt-4 max-h-[40rem] divide-y divide-line overflow-y-auto">
                 {cart.map((line) => (
                   <div
                     key={line.productId}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    className="flex flex-wrap items-center justify-between gap-4 py-4"
                   >
                     <div>
-                      <p className="text-sm font-medium text-zinc-900">
+                      <p className="text-sm font-medium text-ink">
                         {line.name}
                       </p>
-                      <p className="text-xs text-zinc-500">
+                      <p className="text-xs text-muted">
                         {t("availableStockHint")}: {line.availableStock}
                         {canSeePrices ? ` • ${line.price.toFixed(2)}` : ""}
                       </p>
@@ -357,12 +344,12 @@ function BillingContent() {
                             Number(e.target.value) || 0
                           )
                         }
-                        className="min-h-[44px] w-20 rounded-xl border border-zinc-300 px-3 py-2 text-base"
+                        className="min-h-12 w-20 rounded-xl border border-field px-4 py-2 text-base"
                       />
                       <button
                         type="button"
                         onClick={() => updateQuantity(line.productId, 0)}
-                        className="min-h-[44px] rounded-xl border border-zinc-300 px-3 py-2 text-base text-zinc-700 hover:bg-zinc-100"
+                        className="min-h-12 rounded-xl border border-field px-4 py-2 text-base text-ink hover:bg-accent-soft"
                       >
                         {t("removeLineButton")}
                       </button>
@@ -372,9 +359,9 @@ function BillingContent() {
               </div>
             )}
 
-            <div className="mt-4 flex flex-col gap-3 border-t border-zinc-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-4 flex flex-col gap-4 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
               {canSeePrices ? (
-                <p className="text-xl font-bold text-zinc-900">
+                <p className="text-xl font-bold text-ink">
                   {t("billTotalLabel")}: {runningTotal.toFixed(2)}
                 </p>
               ) : (
@@ -384,7 +371,7 @@ function BillingContent() {
                 type="button"
                 disabled={saving}
                 onClick={() => void handleFinishBill()}
-                className="min-h-[48px] w-full rounded-xl bg-zinc-900 px-5 py-3 text-base font-semibold text-white hover:bg-zinc-700 disabled:opacity-50 sm:w-auto"
+                className="min-h-12 w-full rounded-xl bg-accent px-6 py-4 text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 sm:w-auto"
               >
                 {saving ? t("finishingBillButton") : t("finishBillButton")}
               </button>
@@ -392,25 +379,30 @@ function BillingContent() {
           </section>
         </div>
       ) : (
-        <section className="rounded-xl border border-zinc-200 bg-white p-5">
-          {loadingBills ? (
-            <p className="text-sm text-zinc-500">{t("loadingText")}</p>
+        <section className="rounded-xl border border-line bg-surface p-6">
+          {tab === "list" && list.loading ? (
+            <SkeletonList />
           ) : bills.length === 0 ? (
-            <p className="text-sm text-zinc-500">{t("noBillsFound")}</p>
+            <EmptyState text={t("noBillsFound")} />
           ) : (
-            <div className="divide-y divide-zinc-100">
+            <ScrollList
+              hasMore={list.hasMore}
+              loadingMore={list.loadingMore}
+              onEndReached={list.loadMore}
+            >
+            <div className="divide-y divide-line">
               {bills.map((b) => (
                 <div
                   key={b.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  className="flex flex-wrap items-center justify-between gap-4 py-4"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-zinc-900">
+                    <p className="text-sm font-semibold text-ink">
                       {t("billNumberPrefix")}
                       {b.billNumber}
                       {b.customerName ? ` • ${b.customerName}` : ""}
                     </p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-muted">
                       {new Date(b.createdAt).toLocaleString()} •{" "}
                       {b.lines.length} items
                       {canSeePrices ? ` • ${b.total.toFixed(2)}` : ""}
@@ -419,45 +411,16 @@ function BillingContent() {
                   <button
                     type="button"
                     onClick={() => setActiveBill(b)}
-                    className="min-h-[44px] w-full rounded-xl border border-zinc-300 px-4 py-2 text-base font-medium text-zinc-700 hover:bg-zinc-100 sm:w-auto"
+                    className="min-h-12 w-full rounded-xl border border-field px-4 py-2 text-base font-medium text-ink hover:bg-accent-soft sm:w-auto"
                   >
                     {t("reopenBillButton")}
                   </button>
                 </div>
               ))}
             </div>
+            </ScrollList>
           )}
 
-          <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-4 text-xs text-zinc-600">
-            <span>
-              {t("pageLabel")} {cursorStack.length}
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={cursorStack.length <= 1}
-                onClick={() => {
-                  setLoadingBills(true);
-                  setCursorStack((p) => p.slice(0, -1));
-                }}
-                className="rounded-lg border border-zinc-300 px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
-              >
-                {t("previousPageButton")}
-              </button>
-              <button
-                type="button"
-                disabled={!hasMore || !lastDoc}
-                onClick={() => {
-                  if (!lastDoc) return;
-                  setLoadingBills(true);
-                  setCursorStack((p) => [...p, lastDoc]);
-                }}
-                className="rounded-lg border border-zinc-300 px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
-              >
-                {t("nextPageButton")}
-              </button>
-            </div>
-          </div>
         </section>
       )}
     </div>

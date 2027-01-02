@@ -30,7 +30,7 @@ function BackupsContent() {
     text: string;
   } | null>(null);
 
-  const isSuperAdmin = can(user, "manage_admins");
+  const isSuperAdmin = can(user, "download_backup");
   const savedApkUrl = (workspace?.androidApkUrl ?? "").trim();
 
   useEffect(() => {
@@ -111,32 +111,32 @@ function BackupsContent() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-headline">
           {t("backupsTitle")}
         </h1>
-        <p className="mt-1 text-sm text-zinc-600">{t("backupsSubtitle")}</p>
+        <p className="mt-2 text-sm text-muted">{t("backupsSubtitle")}</p>
       </div>
 
       {feedback ? (
         <div
           role="status"
-          className={`rounded-lg border px-4 py-2.5 text-sm ${
+          className={`rounded-xl border px-4 py-2 text-sm ${
             feedback.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-700"
+              ? "border-line bg-accent-soft text-ink"
+              : "border-line bg-warn-soft text-warn"
           }`}
         >
           {feedback.text}
         </div>
       ) : null}
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-xl border border-line bg-surface p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-zinc-900">
+            <h2 className="text-heading">
               {t("lastBackupLabel")}
             </h2>
-            <p className="mt-0.5 text-xs text-zinc-600">
+            <p className="mt-0 text-xs text-muted">
               {workspace.lastBackupAt
                 ? new Date(workspace.lastBackupAt).toLocaleString()
                 : t("neverBackedUpLabel")}
@@ -146,45 +146,45 @@ function BackupsContent() {
             type="button"
             disabled={exporting}
             onClick={() => void handleExportBackup()}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
+            className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50"
           >
             {exporting ? t("exportingAllDataButton") : t("exportAllDataButton")}
           </button>
         </div>
 
         {workspace.lastBackupAt && backupOverdue ? (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <p className="rounded-xl border border-line bg-warn-soft px-4 py-2 text-xs text-warn">
             {t("backupOverdueLabel")}
           </p>
         ) : null}
       </section>
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-5">
-        <h2 className="text-base font-semibold text-zinc-900">
+      <section className="rounded-xl border border-line bg-surface p-6">
+        <h2 className="text-heading">
           {t("settingsCardTitle")}
         </h2>
 
         <form onSubmit={handleSaveSettings} className="mt-4 space-y-4">
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-800">
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
             <input
               type="checkbox"
               checked={allowNegativeStock}
               onChange={(e) => setAllowNegativeStock(e.target.checked)}
-              className="h-4 w-4 rounded border-zinc-300"
+              className="h-4 w-4 rounded border-field"
             />
             {t("allowNegativeStockLabel")}
           </label>
 
-          <div className="border-t border-zinc-100 pt-4">
-            <h3 className="text-sm font-semibold text-zinc-900">
+          <div className="border-t border-line pt-4">
+            <h3 className="text-sm font-semibold text-ink">
               {t("androidAppCardTitle")}
             </h3>
-            <p className="mt-0.5 text-xs text-zinc-600">
+            <p className="mt-0 text-xs text-muted">
               {t("androidAppCardSubtitle")}
             </p>
             <label
               htmlFor="apkUrl"
-              className="mt-3 block text-xs font-medium text-zinc-700"
+              className="mt-4 block text-xs font-medium text-ink"
             >
               {t("androidApkUrlLabel")}
             </label>
@@ -194,37 +194,37 @@ function BackupsContent() {
               placeholder={t("androidApkUrlPlaceholder")}
               value={apkUrl}
               onChange={(e) => setApkUrl(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+              className="mt-2 w-full rounded-xl border border-field px-4 py-2 text-sm focus:border-accent focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={savingSettings}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
+            className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50"
           >
             {savingSettings ? t("savingButton") : t("saveSettingsButton")}
           </button>
         </form>
 
-        <div className="mt-6 border-t border-zinc-100 pt-5 text-center">
+        <div className="mt-6 border-t border-line pt-6 text-center">
           {savedApkUrl ? (
-            <div className="flex flex-col items-center gap-3">
+            <div className="flex flex-col items-center gap-4">
               <canvas ref={qrCanvasRef} aria-label={savedApkUrl} />
-              <p className="text-xs text-zinc-600">
+              <p className="text-xs text-muted">
                 {t("scanToInstallApkHint")}
               </p>
               <a
                 href={savedApkUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs font-medium text-zinc-900 underline break-all"
+                className="text-xs font-medium text-ink underline break-all"
               >
                 {savedApkUrl}
               </a>
             </div>
           ) : (
-            <p className="text-xs text-zinc-500">{t("noApkUrlHint")}</p>
+            <p className="text-xs text-muted">{t("noApkUrlHint")}</p>
           )}
         </div>
       </section>

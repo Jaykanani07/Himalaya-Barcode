@@ -87,16 +87,16 @@ export function WebBarcodeScanner({ onScan }: WebBarcodeScannerProps) {
   }
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-base font-medium text-zinc-700">
+    <div className="rounded-2xl border border-line bg-surface p-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-base font-medium text-ink">
           {paused ? t("scanPausedHint") : t("scanPromptHint")}
         </p>
         {!active ? (
           <button
             type="button"
             onClick={() => void startCamera()}
-            className="min-h-[44px] w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-base font-semibold text-white hover:bg-zinc-700 sm:w-auto"
+            className="min-h-12 w-full rounded-xl bg-accent px-4 py-2 text-base font-semibold text-white hover:bg-accent-strong sm:w-auto"
           >
             {t("startCameraButton")}
           </button>
@@ -104,7 +104,7 @@ export function WebBarcodeScanner({ onScan }: WebBarcodeScannerProps) {
           <button
             type="button"
             onClick={() => void stopCamera()}
-            className="min-h-[44px] w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-base font-medium text-zinc-800 hover:bg-zinc-100 sm:w-auto"
+            className="min-h-12 w-full rounded-xl border border-field bg-surface px-4 py-2 text-base font-medium text-ink hover:bg-accent-soft sm:w-auto"
           >
             {t("stopCameraButton")}
           </button>
@@ -112,14 +112,14 @@ export function WebBarcodeScanner({ onScan }: WebBarcodeScannerProps) {
       </div>
 
       {error ? (
-        <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-base text-red-700">
+        <p className="mt-4 rounded-xl border border-line bg-warn-soft px-4 py-4 text-base text-warn">
           {error}
         </p>
       ) : null}
 
       <div
         id={containerId}
-        className={`mt-3 overflow-hidden rounded-xl bg-zinc-900 ${
+        className={`mt-4 overflow-hidden rounded-xl bg-ink ${
           active ? "min-h-56" : "hidden"
         }`}
       />

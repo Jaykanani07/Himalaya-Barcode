@@ -55,11 +55,11 @@ export function BillReceiptView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+          className="rounded-xl border border-field bg-surface px-4 py-2 text-xs font-medium text-ink hover:bg-accent-soft"
         >
           {t("backToBillsButton")}
         </button>
@@ -69,7 +69,7 @@ export function BillReceiptView({
             aria-label={t("receiptWidthLabel")}
             value={paperWidth}
             onChange={(e) => setPaperWidth(e.target.value as ReceiptFormat)}
-            className="rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs font-medium text-zinc-700"
+            className="rounded-xl border border-field bg-surface px-2 py-2 text-xs font-medium text-ink"
           >
             <option value="standard">{t("receiptStandardLabel")}</option>
             <option value="80mm">{t("receipt80mmLabel")}</option>
@@ -78,14 +78,14 @@ export function BillReceiptView({
           <button
             type="button"
             onClick={() => void handleShare()}
-            className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100"
+            className="rounded-xl border border-field bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-accent-soft"
           >
             {t("shareBillButton")}
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
+            className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-strong"
           >
             {t("printPdfButton")}
           </button>
@@ -93,13 +93,13 @@ export function BillReceiptView({
       </div>
 
       {shareHint ? (
-        <p className="rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-700 print:hidden">
+        <p className="rounded-xl bg-page px-4 py-2 text-xs text-ink print:hidden">
           {shareHint}
         </p>
       ) : null}
 
       <div
-        className={`mx-auto rounded-xl border border-zinc-200 bg-white p-6 print:border-0 print:p-0 ${
+        className={`mx-auto rounded-xl border border-line bg-surface p-6 print:border-0 print:p-0 ${
           paperWidth === "58mm"
             ? "max-w-[240px] text-xs"
             : paperWidth === "80mm"
@@ -107,8 +107,8 @@ export function BillReceiptView({
               : "max-w-xl"
         }`}
       >
-        <h2 className="text-xl font-bold text-zinc-900">{shopName}</h2>
-        <div className="mt-2 space-y-0.5 text-xs text-zinc-600">
+        <h2 className="text-xl font-bold text-ink">{shopName}</h2>
+        <div className="mt-2 space-y-0 text-xs text-muted">
           <p>
             <strong>
               {t("billNumberPrefix")}
@@ -119,9 +119,9 @@ export function BillReceiptView({
           {bill.customerName ? <p>{bill.customerName}</p> : null}
         </div>
 
-        <table className="mt-5 w-full border-collapse text-xs">
+        <table className="mt-6 w-full border-collapse text-xs">
           <thead>
-            <tr className="border-b border-zinc-200 text-zinc-600">
+            <tr className="border-b border-line text-muted">
               <th className="py-2 text-left font-medium">
                 {t("historyColProduct")}
               </th>
@@ -140,10 +140,10 @@ export function BillReceiptView({
               ) : null}
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-line">
             {bill.lines.map((line) => (
               <tr key={line.productId}>
-                <td className="py-2 font-medium text-zinc-900">{line.name}</td>
+                <td className="py-2 font-medium text-ink">{line.name}</td>
                 <td className="py-2 text-right font-mono">{line.quantity}</td>
                 {showPrices ? (
                   <>
@@ -161,7 +161,7 @@ export function BillReceiptView({
         </table>
 
         {showPrices ? (
-          <div className="mt-4 border-t border-zinc-200 pt-3 text-right text-base font-bold text-zinc-900">
+          <div className="mt-4 border-t border-line pt-4 text-right text-heading">
             {t("billTotalLabel")}: {bill.total.toFixed(2)}
           </div>
         ) : null}

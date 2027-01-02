@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { t, type Product } from "@himalaya/shared";
+import { Field, Modal, ModalActions, inputClass } from "@/components/ui";
 
 export interface ProductFormValues {
   name: string;
-  price: number;
+  /** Undefined: leave the saved price unchanged. */
+  price?: number;
   unit: string;
   barcode?: string;
   category?: string;
@@ -17,6 +19,10 @@ interface ProductFormModalProps {
   editingProduct: Product | null;
   initialPrice: number | undefined;
   canEditOpeningStock: boolean;
+  canViewPrice: boolean;
+  canEditPrice: boolean;
+  /** False when only the price may be changed. */
+  canEditDetails: boolean;
   onClose: () => void;
   onSubmit: (values: ProductFormValues) => Promise<string | null>;
 }
@@ -25,12 +31,19 @@ export function ProductFormModal({
   editingProduct,
   initialPrice,
   canEditOpeningStock,
+  canViewPrice,
+  canEditPrice,
+  canEditDetails,
   onClose,
   onSubmit,
 }: ProductFormModalProps) {
   const [name, setName] = useState(editingProduct?.name ?? "");
   const [price, setPrice] = useState(
-    initialPrice !== undefined ? String(initialPrice) : "0"
+    initialPrice !== undefined
+      ? String(initialPrice)
+      : editingProduct?.id
+        ? ""
+        : "0"
   );
   const [unit, setUnit] = useState(editingProduct?.unit ?? "pcs");
   const [barcode, setBarcode] = useState(editingProduct?.barcode ?? "");
@@ -53,8 +66,12 @@ export function ProductFormModal({
       return;
     }
 
-    const parsedPrice = Number(price);
-    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+    const keepPrice = Boolean(editingProduct?.id) && price.trim() === "";
+    const parsedPrice = keepPrice ? undefined : Number(price);
+    if (
+      parsedPrice !== undefined &&
+      (!Number.isFinite(parsedPrice) || parsedPrice < 0)
+    ) {
       setLocalError(t("errorInvalidProductPrice"));
       return;
     }
@@ -83,176 +100,73 @@ export function ProductFormModal({
     }
   }
 
+  const field = (
+    label: string,
+    value: string,
+    set: (next: string) => void,
+    props: InputHTMLAttributes<HTMLInputElement> = {}
+  ) => (
+    <Field label={label}>
+      <input
+        value={value}
+        onChange={(e) => set(e.target.value)}
+        className={inputClass}
+        disabled={!canEditDetails}
+        {...props}
+      />
+    </Field>
+  );
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 print:hidden">
-      <div className="w-full max-w-lg rounded-xl border border-zinc-200 bg-white p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-zinc-900">
-          {editingProduct ? editingProduct.name : t("newProductButton")}
-        </h2>
-
-        {localError ? (
-          <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-base text-red-700">
-            {localError}
-          </p>
-        ) : null}
-
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <div>
-            <label
-              htmlFor="prodName"
-              className="block text-base font-medium text-zinc-700"
-            >
-              {t("productNameLabel")}
-            </label>
-            <input
-              id="prodName"
-              type="text"
-              placeholder={t("productNamePlaceholder")}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="prodPrice"
-                className="block text-base font-medium text-zinc-700"
-              >
-                {t("productPriceLabel")}
-              </label>
-              <input
-                id="prodPrice"
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder={t("productPricePlaceholder")}
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="prodUnit"
-                className="block text-base font-medium text-zinc-700"
-              >
-                {t("productUnitLabel")}
-              </label>
-              <input
-                id="prodUnit"
-                type="text"
-                placeholder={t("productUnitPlaceholder")}
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="prodCategory"
-                className="block text-base font-medium text-zinc-700"
-              >
-                {t("productCategoryLabel")}
-              </label>
-              <input
-                id="prodCategory"
-                type="text"
-                placeholder={t("productCategoryPlaceholder")}
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="prodLowStock"
-                className="block text-base font-medium text-zinc-700"
-              >
-                {t("productLowStockLabel")}
-              </label>
-              <input
-                id="prodLowStock"
-                type="number"
-                min="0"
-                value={lowStockLevel}
-                onChange={(e) => setLowStockLevel(e.target.value)}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="prodBarcode"
-              className="block text-base font-medium text-zinc-700"
-            >
-              {t("productBarcodeLabel")}
-            </label>
-            <input
-              id="prodBarcode"
-              type="text"
-              disabled={Boolean(editingProduct)}
-              placeholder={t("productBarcodePlaceholder")}
-              value={barcode}
-              onChange={(e) => setBarcode(e.target.value)}
-              className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 font-mono text-base disabled:bg-zinc-100 disabled:text-zinc-500"
-            />
-            {editingProduct ? (
-              <p className="mt-1 text-sm text-zinc-500">
-                {t("productBarcodeReadOnlyHint")}
-              </p>
-            ) : null}
-          </div>
-
-          {!editingProduct && canEditOpeningStock ? (
-            <div>
-              <label
-                htmlFor="prodInitialStock"
-                className="block text-base font-medium text-zinc-700"
-              >
-                {t("productInitialStockLabel")}
-              </label>
-              <input
-                id="prodInitialStock"
-                type="number"
-                min="0"
-                value={initialStock}
-                onChange={(e) => setInitialStock(e.target.value)}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-zinc-300 px-4 py-3 text-base focus:border-zinc-900 focus:outline-none"
-              />
-            </div>
-          ) : null}
-
-          <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[44px] rounded-xl border border-zinc-300 px-4 py-2.5 text-base font-medium text-zinc-700 hover:bg-zinc-100"
-            >
-              {t("cancelButton")}
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="min-h-[44px] rounded-xl bg-zinc-900 px-5 py-2.5 text-base font-semibold text-white hover:bg-zinc-700 disabled:opacity-50"
-            >
-              {saving
-                ? t("savingProductButton")
-                : editingProduct
-                  ? t("saveProductButton")
-                  : t("createProductButton")}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <Modal
+      wide
+      title={editingProduct?.id ? editingProduct.name : t("newProductButton")}
+      onClose={onClose}
+    >
+      {localError ? (
+        <p role="alert" className="mb-4 rounded-xl bg-warn-soft p-4 text-sm text-warn">
+          {localError}
+        </p>
+      ) : null}
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {field(t("productNameLabel"), name, setName, {
+          placeholder: t("productNamePlaceholder"),
+        })}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {canViewPrice
+            ? field(t("productPriceLabel"), price, setPrice, {
+                type: "number",
+                min: 0,
+                step: "0.01",
+                placeholder: t("productPricePlaceholder"),
+                disabled: !canEditPrice,
+              })
+            : null}
+          {field(t("productUnitLabel"), unit, setUnit, {
+            placeholder: t("productUnitPlaceholder"),
+          })}
+          {field(t("productCategoryLabel"), category, setCategory, {
+            placeholder: t("productCategoryPlaceholder"),
+          })}
+          {field(t("productLowStockLabel"), lowStockLevel, setLowStockLevel, {
+            type: "number",
+            min: 0,
+          })}
+          {editingProduct
+            ? null
+            : field(t("productBarcodeLabel"), barcode, setBarcode, {
+                placeholder: t("productBarcodePlaceholder"),
+              })}
+          {!editingProduct && canEditOpeningStock
+            ? field(t("productInitialStockLabel"), initialStock, setInitialStock, {
+                type: "number",
+                min: 0,
+              })
+            : null}
+        </div>
+        <ModalActions onCancel={onClose} busy={saving} submitLabel={t("saveProductButton")} />
+      </form>
+    </Modal>
   );
 }
 

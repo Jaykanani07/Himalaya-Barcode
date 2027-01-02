@@ -1,10 +1,19 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
+import * as firebaseAuth from "firebase/auth";
+import {
+  connectAuthEmulator,
+  getAuth,
+  initializeAuth,
+  type Auth,
+} from "firebase/auth";
 import {
   connectFirestoreEmulator,
   doc,
   getDoc,
   getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   setDoc,
   type Firestore,
 } from "firebase/firestore";
@@ -26,6 +35,41 @@ export interface FirebaseEmulatorOptions {
   firestorePort?: number;
 }
 
+export interface FirebaseStorageOptions {
+  /** Web: keep data and unsent changes on the device (IndexedDB). */
+  persistentCache?: boolean;
+  /** React Native: AsyncStorage, so the login survives closing the app. */
+  authStorage?: unknown;
+}
+
+function createAuth(app: FirebaseApp, storage: unknown): Auth {
+  if (!storage) return getAuth(app);
+  // Only the React Native build of firebase/auth has this function.
+  const { getReactNativePersistence } = firebaseAuth as unknown as {
+    getReactNativePersistence: (s: unknown) => firebaseAuth.Persistence;
+  };
+  try {
+    return initializeAuth(app, {
+      persistence: getReactNativePersistence(storage),
+    });
+  } catch {
+    return getAuth(app); // Already initialized (Fast Refresh).
+  }
+}
+
+function createDb(app: FirebaseApp, persistent: boolean): Firestore {
+  if (!persistent || typeof indexedDB === "undefined") return getFirestore(app);
+  try {
+    return initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    });
+  } catch {
+    return getFirestore(app); // Already initialized (Fast Refresh).
+  }
+}
+
 export interface FirebaseClients {
   app: FirebaseApp;
   auth: Auth;
@@ -44,7 +88,8 @@ const SECONDARY_APP_NAME = "secondary-user-creator";
 
 export function initFirebase(
   config: FirebaseClientConfig,
-  emulator?: FirebaseEmulatorOptions
+  emulator?: FirebaseEmulatorOptions,
+  storage?: FirebaseStorageOptions
 ): FirebaseClients {
   if (!config.apiKey || !config.projectId || !config.appId) {
     throw new Error(
@@ -53,8 +98,8 @@ export function initFirebase(
   }
 
   const app = getApps().length > 0 ? getApp() : initializeApp(config);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
+  const auth = createAuth(app, storage?.authStorage);
+  const db = createDb(app, Boolean(storage?.persistentCache));
 
   const usingEmulators = Boolean(emulator?.enabled);
   const emulatorHost = emulator?.host || "127.0.0.1";

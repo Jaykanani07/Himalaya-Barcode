@@ -1,33 +1,112 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+ * Porcelain and cobalt.
+ * 60-30-10: porcelain page (60), white surfaces with ink text (30), cobalt for
+ * actions and the current place only (10). Red is kept for warnings.
+ * Spacing: multiples of 8px (Tailwind units 2, 4, 6, 8, 10, 12).
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-page: #f7f7f8;
+  --color-surface: #ffffff;
+  --color-line: #e7e7ea;
+  --color-field: #d5d5db;
+  --color-ink: #111114;
+  --color-muted: #6e6e76;
+  --color-accent: #2447d8;
+  --color-accent-strong: #1b36ab;
+  --color-accent-soft: #edf0fc;
+  --color-warn: #b4381f;
+  --color-warn-soft: #fbeeeb;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Type scale: big headline, calm body, clear labels. */
+@utility text-headline {
+  font-size: 2rem;
+  line-height: 2.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+@utility text-title {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+@utility text-heading {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+@utility text-label {
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+
+:root {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Micro-interactions: everything clickable answers the press. */
+@layer base {
+  button,
+  a[href],
+  label,
+  select,
+  summary {
+    transition:
+      transform 120ms ease,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease;
+  }
+  button:not(:disabled),
+  select,
+  input[type="checkbox"] {
+    cursor: pointer;
+  }
+  button:not(:disabled):active,
+  a[href]:active {
+    transform: scale(0.97);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.animate-rise {
+  animation: rise 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 @media print {
   @page {
-    margin: 10mm;
+    margin: 8mm;
   }
 
   body {

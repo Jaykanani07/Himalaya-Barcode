@@ -26,6 +26,7 @@ import type {
 } from "./types";
 
 export const BILLS_PAGE_SIZE = 25;
+const MAX_BILL_ATTEMPTS = 4;
 
 export interface CreateBillLineInput {
   productId: string;
@@ -80,7 +81,31 @@ export async function createBillTransaction(
     throw new Error("EMPTY_BILL_LINES");
   }
 
-  const canSeePrices = can(params.user, "view_price");
+  // A bill records prices, so its maker must be allowed to see them.
+  if (!can(params.user, "view_price")) {
+    throw new Error("BILL_NEEDS_PRICE_PERMISSION");
+  }
+
+  // Another till taking the same bill number or stock makes the rules reject this
+  // write as permission-denied, which Firestore does not retry by itself.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await saveBill(clients, params, mergedLines);
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (code !== "permission-denied" || attempt >= MAX_BILL_ATTEMPTS) throw err;
+      await new Promise((resolve) =>
+        setTimeout(resolve, 200 * attempt + Math.random() * 300)
+      );
+    }
+  }
+}
+
+async function saveBill(
+  clients: FirebaseClients,
+  params: CreateBillParams,
+  mergedLines: CreateBillLineInput[]
+): Promise<Bill> {
   const now = new Date().toISOString();
   const billRef = doc(collection(clients.db, "bills"));
   const counterRef = doc(clients.db, "counters", params.workspace.id);
@@ -97,21 +122,13 @@ export async function createBillTransaction(
       )
     );
 
-    const pricingDocs = canSeePrices
-      ? await Promise.all(
-          mergedLines.map((line) =>
-            tx.get(
-              doc(
-                clients.db,
-                "products",
-                line.productId,
-                "private",
-                "pricing"
-              )
-            )
-          )
+    const pricingDocs = await Promise.all(
+      mergedLines.map((line) =>
+        tx.get(
+          doc(clients.db, "products", line.productId, "private", "pricing")
         )
-      : [];
+      )
+    );
 
     const resolvedLines: BillLine[] = [];
     const productUpdates: Array<{
@@ -137,13 +154,10 @@ export async function createBillTransaction(
         throw new Error(`INSUFFICIENT_STOCK:${product.name}`);
       }
 
-      let unitPrice = 0;
-      if (canSeePrices) {
-        const pSnap = pricingDocs[i];
-        unitPrice = pSnap?.exists()
-          ? (pSnap.data() as ProductPricing).price
-          : line.price;
-      }
+      const pSnap = pricingDocs[i];
+      const unitPrice = pSnap.exists()
+        ? (pSnap.data() as ProductPricing).price
+        : line.price;
 
       resolvedLines.push({
         productId: product.id,
@@ -153,7 +167,12 @@ export async function createBillTransaction(
         quantity: line.quantity,
       });
 
-      const historyRef = doc(collection(clients.db, "stockHistory"));
+      // firestore.rules expects this exact id for a bill line.
+      const historyRef = doc(
+        clients.db,
+        "stockHistory",
+        `${billRef.id}_${product.id}`
+      );
       productUpdates.push({
         productRef: doc(clients.db, "products", product.id),
         historyRef,
@@ -191,6 +210,9 @@ export async function createBillTransaction(
       createdAt: now,
       customerName: customerName || null,
       lines: resolvedLines,
+      quantities: Object.fromEntries(
+        resolvedLines.map((item) => [item.productId, item.quantity])
+      ),
       tax,
       total,
     };
@@ -199,6 +221,7 @@ export async function createBillTransaction(
       tx.update(item.productRef, {
         stock: item.nextStock,
         lastHistoryId: item.historyRef.id,
+        lastBillId: billRef.id,
         updatedAt: now,
       });
       tx.set(item.historyRef, item.historyEntry);

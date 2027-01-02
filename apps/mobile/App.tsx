@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  effectivePermissions,
   isSuperAdminUser,
   listWorkspaces,
   loadSessionForAuthUser,
   signInWithUserId,
   signOutSession,
   t,
+  watchAccountDisabled,
+  watchWorkspaceDisabled,
   type User,
   type Workspace,
 } from "@himalaya/shared";
@@ -19,11 +22,13 @@ import {
   Text,
   View,
 } from "react-native";
+import { SkeletonList } from "./src/components/ui";
 import { mapMobileAuthError } from "./src/lib/authErrors";
 import { getMobileFirebaseClients } from "./src/lib/firebase";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { TabNavigationShell } from "./src/screens/TabNavigationShell";
 import { WorkspacePickerScreen } from "./src/screens/WorkspacePickerScreen";
+import { colors } from "./src/theme";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -102,6 +107,26 @@ export default function App() {
     };
   }, []);
 
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const clients = getMobileFirebaseClients();
+    return watchAccountDisabled(clients, userId, () => {
+      setAuthError(t("errorUserDisabled"));
+      void signOutSession(clients);
+    });
+  }, [userId]);
+
+  const memberWorkspaceId = isSuperAdminUser(user) ? undefined : workspace?.id;
+  useEffect(() => {
+    if (!memberWorkspaceId) return;
+    const clients = getMobileFirebaseClients();
+    return watchWorkspaceDisabled(clients, memberWorkspaceId, () => {
+      setAuthError(t("errorWorkspaceDisabled"));
+      void signOutSession(clients);
+    });
+  }, [memberWorkspaceId]);
+
   async function handleLogin(loginId: string, password: string) {
     setAuthError(null);
     authOpInFlightRef.current = true;
@@ -143,7 +168,9 @@ export default function App() {
   if (initializing) {
     screen = (
       <View style={styles.center}>
-        <Text style={styles.loadingText}>{t("loadingSession")}</Text>
+        <View style={styles.loading}>
+          <SkeletonList />
+        </View>
       </View>
     );
   } else if (!user) {
@@ -163,7 +190,12 @@ export default function App() {
   } else {
     screen = (
       <TabNavigationShell
-        user={user}
+        // Inside a workspace a super admin also sees only its switched-on modules.
+        user={
+          isSuperAdminUser(user)
+            ? { ...user, permissions: effectivePermissions(user, workspace.disabledModules) }
+            : user
+        }
         workspace={workspace}
         onSignOut={handleSignOut}
         onSwitchWorkspace={
@@ -184,17 +216,17 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
     paddingTop: Platform.OS === "android" ? RNStatusBar.currentHeight ?? 0 : 0,
   },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#fafafa",
+    backgroundColor: colors.page,
   },
-  loadingText: {
-    fontSize: 16,
-    color: "#52525b",
+  loading: {
+    alignSelf: "stretch",
+    padding: 16,
   },
 });

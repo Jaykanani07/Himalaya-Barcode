@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { APP_NAME, t } from "@himalaya/shared";
+import { BrandMark } from "@/components/Icon";
 import { useAuth } from "@/context/AuthContext";
 
 export default function LoginPage() {
@@ -41,26 +42,34 @@ export default function LoginPage() {
   const displayError = localError || error;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 py-8 text-zinc-900">
-      <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
+    <main className="flex min-h-screen bg-page text-ink">
+      <div className="hidden flex-1 flex-col justify-between bg-ink p-12 text-white lg:flex">
+        <BrandMark className="h-10 self-start" />
+        <p className="max-w-sm text-3xl font-semibold leading-snug tracking-tight">
           {APP_NAME}
-        </h1>
+        </p>
+        <BrandMark className="h-24 self-end text-accent" />
+      </div>
+
+      <div className="flex flex-1 items-center justify-center px-4 py-8">
+        <div className="w-full max-w-sm rounded-3xl border border-line bg-surface p-6 sm:p-8">
+          <BrandMark className="mb-6 h-8 text-accent lg:hidden" />
+          <h1 className="text-headline">{APP_NAME}</h1>
 
         {displayError ? (
           <div
             role="alert"
-            className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-base text-red-700"
+            className="mt-6 rounded-xl border border-line bg-warn-soft px-4 py-4 text-base text-warn"
           >
             {displayError}
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+        <form onSubmit={handleSubmit} className="mt-6 space-y-6">
           <div>
             <label
               htmlFor="loginId"
-              className="block text-base font-medium text-zinc-800"
+              className="block text-base font-medium text-ink"
             >
               {t("userIdLabel")}
             </label>
@@ -72,14 +81,14 @@ export default function LoginPage() {
               placeholder={t("userIdPlaceholder")}
               value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
-              className="mt-2 min-h-[48px] w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base text-zinc-900 focus:border-zinc-900 focus:outline-none"
+              className="mt-2 min-h-12 w-full rounded-xl border border-field bg-surface px-4 py-4 text-base text-ink focus:border-accent focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="password"
-              className="block text-base font-medium text-zinc-800"
+              className="block text-base font-medium text-ink"
             >
               {t("passwordLabel")}
             </label>
@@ -90,18 +99,19 @@ export default function LoginPage() {
               placeholder={t("passwordPlaceholder")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-2 min-h-[48px] w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base text-zinc-900 focus:border-zinc-900 focus:outline-none"
+              className="mt-2 min-h-12 w-full rounded-xl border border-field bg-surface px-4 py-4 text-base text-ink focus:border-accent focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="min-h-[48px] w-full rounded-xl bg-zinc-900 px-4 py-3 text-base font-semibold text-white transition-colors hover:bg-zinc-700 disabled:opacity-50"
+            className="min-h-12 w-full rounded-xl bg-accent px-4 py-4 text-base font-semibold text-white transition-colors hover:bg-accent-strong disabled:opacity-50"
           >
             {submitting ? t("signingInButton") : t("signInButton")}
           </button>
         </form>
+        </div>
       </div>
     </main>
   );

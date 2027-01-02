@@ -10,13 +10,18 @@ export type { TranslationKey } from "./translations";
 export {
   BUILT_IN_ROLE_LABELS,
   BUILT_IN_ROLE_PERMISSIONS,
+  MODULES,
+  MODULE_PERMISSIONS,
+  OPTIONAL_MODULES,
   PERMISSIONS,
+  effectivePermissions,
+  togglePermission,
   can,
   canAny,
   hasPermission,
   isPrivilegedPermissions,
 } from "./permissions";
-export type { BuiltInRoleKey, Permission } from "./permissions";
+export type { BuiltInRoleKey, ModuleKey, Permission } from "./permissions";
 
 export type {
   Bill,
@@ -24,6 +29,7 @@ export type {
   Product,
   ProductPricing,
   Role,
+  Seats,
   StockChangeType,
   StockHistory,
   TimestampValue,
@@ -52,13 +58,23 @@ export {
   loginIdToEmail,
   normalizeLoginId,
   normalizeWorkspaceId,
-  renameWorkspace,
+  setWorkspaceEnabled,
+  setWorkspaceModules,
+  updateWorkspaceDetails,
   signInWithUserId,
   signOutSession,
+  watchAccountDisabled,
+  watchWorkspaceDisabled,
 } from "./auth";
-export type { AuthSession, SignInParams } from "./auth";
+export type {
+  AuthSession,
+  FirstAdmin,
+  SignInParams,
+  WorkspaceDetails,
+} from "./auth";
 
 export {
+  assignedRoleId,
   createCustomRole,
   createTeamMember,
   deleteCustomRole,
@@ -67,15 +83,16 @@ export {
   resetTeamMemberPassword,
   setUserActiveStatus,
   updateCustomRole,
-  updateTeamMemberRole,
+  updateTeamMember,
 } from "./team";
-export type { CreateTeamMemberParams } from "./team";
+export type { CreateTeamMemberParams, RoleDetails } from "./team";
 
 export { changeStock } from "./stock";
 export type { ChangeStockParams } from "./stock";
 
 export {
   PRODUCTS_PAGE_SIZE,
+  countProducts,
   createProduct,
   fetchPricesForProducts,
   findProductByBarcode,

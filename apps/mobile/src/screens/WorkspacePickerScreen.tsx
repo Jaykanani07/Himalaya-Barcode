@@ -1,11 +1,12 @@
 import { APP_NAME, t, type Workspace } from "@himalaya/shared";
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { Tap, SkeletonList } from "../components/ui";
+import { colors } from "../theme";
 
 interface WorkspacePickerScreenProps {
   workspaces: Workspace[];
@@ -29,40 +30,40 @@ export function WorkspacePickerScreen({
           <Text style={styles.brand}>{APP_NAME}</Text>
           <Text style={styles.title}>{t("selectWorkspaceMobileTitle")}</Text>
         </View>
-        <Pressable
+        <Tap
           style={styles.signOutBtn}
           onPress={() => void onSignOut()}
         >
           <Text style={styles.signOutText}>{t("signOutButton")}</Text>
-        </Pressable>
+        </Tap>
       </View>
 
       <ScrollView contentContainerStyle={styles.list}>
         {loading ? (
-          <Text style={styles.muted}>{t("loadingText")}</Text>
+          <SkeletonList rows={2} />
         ) : workspaces.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.muted}>{t("selectWorkspaceMobileEmpty")}</Text>
           </View>
         ) : (
           workspaces.map((ws) => (
-            <Pressable
+            <Tap
               key={ws.id}
               style={styles.wsCard}
               onPress={() => onSelect(ws)}
             >
               <Text style={styles.wsName}>{ws.name}</Text>
               <Text style={styles.openText}>{t("openWorkspaceButton")}</Text>
-            </Pressable>
+            </Tap>
           ))
         )}
 
-        <Pressable
+        <Tap
           style={styles.refreshBtn}
           onPress={() => void onRefresh()}
         >
           <Text style={styles.refreshText}>{t("refreshButton")}</Text>
-        </Pressable>
+        </Tap>
       </ScrollView>
     </View>
   );
@@ -71,18 +72,18 @@ export function WorkspacePickerScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#fafafa",
+    backgroundColor: colors.page,
   },
   header: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: "#e4e4e7",
+    borderBottomColor: colors.line,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
+    gap: 16,
   },
   flexOne: {
     flex: 1,
@@ -90,81 +91,81 @@ const styles = StyleSheet.create({
   brand: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#71717a",
+    color: colors.muted,
   },
   title: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#18181b",
-    marginTop: 2,
+    color: colors.ink,
+    marginTop: 0,
   },
   signOutBtn: {
     minHeight: 44,
     justifyContent: "center",
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#d4d4d8",
-    backgroundColor: "#ffffff",
+    borderColor: colors.field,
+    backgroundColor: colors.surface,
   },
   signOutText: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#18181b",
+    color: colors.ink,
   },
   list: {
     padding: 16,
-    gap: 12,
+    gap: 16,
   },
   emptyCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#e4e4e7",
-    padding: 20,
+    borderColor: colors.line,
+    padding: 24,
   },
   wsCard: {
     minHeight: 60,
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#e4e4e7",
+    borderColor: colors.line,
     paddingHorizontal: 16,
     paddingVertical: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
+    gap: 16,
   },
   wsName: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#18181b",
+    color: colors.ink,
     flex: 1,
   },
   openText: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#18181b",
+    color: colors.ink,
   },
   refreshBtn: {
     marginTop: 8,
     minHeight: 48,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#d4d4d8",
-    backgroundColor: "#ffffff",
+    borderColor: colors.field,
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
   refreshText: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#3f3f46",
+    color: colors.ink,
   },
   muted: {
     fontSize: 16,
-    color: "#52525b",
+    color: colors.muted,
   },
 });
 

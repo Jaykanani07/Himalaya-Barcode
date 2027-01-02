@@ -14,7 +14,8 @@
     "lint": "npm run lint --workspaces --if-present",
     "test:rules": "firebase emulators:exec --only firestore \"node --test firebase/tests/firestore.rules.test.mjs\"",
     "test:sync": "firebase emulators:exec --only auth,firestore \"node --test firebase/tests/sync.emulator.test.mjs\"",
-    "seed:super-admin": "node firebase/scripts/seed-super-admin.js"
+    "seed:super-admin": "node firebase/scripts/seed-super-admin.js",
+    "reset:password": "node firebase/scripts/reset-password.js"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

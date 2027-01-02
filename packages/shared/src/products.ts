@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   limit,
@@ -28,7 +29,8 @@ export interface CreateProductParams {
   workspacePrefix: string;
   userId: string;
   name: string;
-  price: number;
+  /** Leave out when the creator may not set prices. */
+  price?: number;
   unit: string;
   barcode?: string;
   category?: string;
@@ -41,10 +43,13 @@ export interface UpdateProductParams {
   workspaceId: string;
   productId: string;
   name: string;
-  price: number;
+  /** Leave out to keep the saved price. */
+  price?: number;
   unit: string;
   category?: string;
   lowStockLevel?: number;
+  /** For someone who may change the price but not the details. */
+  priceOnly?: boolean;
 }
 
 export interface ProductsPageResult {
@@ -56,6 +61,19 @@ export interface ProductsPageResult {
 
 export function formatGeneratedBarcode(prefix: string, seq: number): string {
   return `${prefix}-${String(seq).padStart(6, "0")}`;
+}
+
+/** Number of products on sale; billed as one read per 1,000 products. */
+export async function countProducts(
+  clients: FirebaseClients,
+  workspaceId: string
+): Promise<number> {
+  const q = query(
+    collection(clients.db, "products"),
+    where("workspaceId", "==", workspaceId),
+    where("archived", "==", false)
+  );
+  return (await getCountFromServer(q)).data().count;
 }
 
 export async function findProductByBarcode(
@@ -141,7 +159,7 @@ export function subscribeProductByBarcode(
 export async function createProduct(
   clients: FirebaseClients,
   params: CreateProductParams
-): Promise<{ product: Product; pricing: ProductPricing }> {
+): Promise<{ product: Product; pricing: ProductPricing | null }> {
   const name = params.name.trim();
   const unit = params.unit.trim() || "pcs";
   const category = params.category?.trim();
@@ -150,7 +168,10 @@ export async function createProduct(
   if (!name) {
     throw new Error("INVALID_PRODUCT_FIELDS");
   }
-  if (!Number.isFinite(params.price) || params.price < 0) {
+  if (
+    params.price !== undefined &&
+    (!Number.isFinite(params.price) || params.price < 0)
+  ) {
     throw new Error("INVALID_PRODUCT_PRICE");
   }
   if (
@@ -232,14 +253,13 @@ export async function createProduct(
       updatedAt: now,
     };
 
-    const newPricing: ProductPricing = {
-      workspaceId: params.workspaceId,
-      price: params.price,
-      updatedAt: now,
-    };
+    const newPricing: ProductPricing | null =
+      params.price === undefined
+        ? null
+        : { workspaceId: params.workspaceId, price: params.price, updatedAt: now };
 
     tx.set(productRef, newProduct);
-    tx.set(pricingRef, newPricing);
+    if (newPricing) tx.set(pricingRef, newPricing);
 
     return { product: newProduct, pricing: newPricing };
   });
@@ -273,33 +293,40 @@ export async function updateProduct(
   if (!name) {
     throw new Error("INVALID_PRODUCT_FIELDS");
   }
-  if (!Number.isFinite(params.price) || params.price < 0) {
+  if (
+    params.price !== undefined &&
+    (!Number.isFinite(params.price) || params.price < 0)
+  ) {
     throw new Error("INVALID_PRODUCT_PRICE");
   }
 
   const now = new Date().toISOString();
   const batch = writeBatch(clients.db);
 
-  batch.update(doc(clients.db, "products", params.productId), {
-    name,
-    nameLower: name.toLowerCase(),
-    unit,
-    category: category ?? "",
-    ...(params.lowStockLevel !== undefined
-      ? { lowStockLevel: params.lowStockLevel }
-      : {}),
-    updatedAt: now,
-  });
-
-  batch.set(
-    doc(clients.db, "products", params.productId, "private", "pricing"),
-    {
-      workspaceId: params.workspaceId,
-      price: params.price,
+  if (!params.priceOnly) {
+    batch.update(doc(clients.db, "products", params.productId), {
+      name,
+      nameLower: name.toLowerCase(),
+      unit,
+      category: category ?? "",
+      ...(params.lowStockLevel !== undefined
+        ? { lowStockLevel: params.lowStockLevel }
+        : {}),
       updatedAt: now,
-    },
-    { merge: true }
-  );
+    });
+  }
+
+  if (params.price !== undefined) {
+    batch.set(
+      doc(clients.db, "products", params.productId, "private", "pricing"),
+      {
+        workspaceId: params.workspaceId,
+        price: params.price,
+        updatedAt: now,
+      },
+      { merge: true }
+    );
+  }
 
   await batch.commit();
 }

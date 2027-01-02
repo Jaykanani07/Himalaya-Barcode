@@ -136,7 +136,12 @@ describe("Multi-device & offline sync", () => {
       loginId: superLoginId,
       password: "password123",
     });
-    const ws = await shared.createWorkspace(d1, owner.user.id, "Sync Test Shop");
+    const ws = await shared.createWorkspace(
+      d1,
+      owner.user.id,
+      { name: "Sync Test Shop", address: "", website: "", logo: "", maxAdmins: 1, maxEmployees: 5 },
+      { displayName: "Shop Admin", loginId: `admin-${Date.now()}`, password: "password123" }
+    );
     const wsId = ws.id;
 
     const roles = await shared.listWorkspaceRoles(d1, wsId);
@@ -297,5 +302,67 @@ describe("Multi-device & offline sync", () => {
     assert.deepEqual(latestOnDevice, [finalStock, finalStock, finalStock]);
 
     for (const u of unsubs) u();
+  });
+
+  it("lets a workspace admin add, edit and disable staff within the limits", async () => {
+    const [device] = devices;
+    const suffix = Date.now();
+    const adminDb = getAdminFirestore();
+    const superLoginId = `owner-${suffix}`;
+    const superRec = await getAdminAuth().createUser({
+      email: `${superLoginId}@inventory.local`,
+      password: "password123",
+    });
+    await getAdminAuth().setCustomUserClaims(superRec.uid, { role: "superAdmin" });
+    await adminDb.collection("users").doc(superRec.uid).set({
+      id: superRec.uid,
+      workspaceId: null,
+      displayName: "Owner",
+      loginId: superLoginId,
+      roleId: "superAdmin",
+      roleName: "Super Admin",
+      permissions: shared.PERMISSIONS,
+      active: true,
+      createdAt: new Date().toISOString(),
+    });
+
+    await shared.signOutSession(device);
+    await shared.signInWithUserId(device, { loginId: superLoginId, password: "password123" });
+    const ws = await shared.createWorkspace(
+      device,
+      superRec.uid,
+      { name: "Limit Shop", address: "", website: "", logo: "", maxAdmins: 1, maxEmployees: 1 },
+      { displayName: "Boss", loginId: `boss-${suffix}`, password: "password123" }
+    );
+    await shared.signOutSession(device);
+    await shared.signInWithUserId(device, { loginId: `boss-${suffix}`, password: "password123" });
+
+    const roles = await shared.listWorkspaceRoles(device, ws.id);
+    const full = roles.find((r) => r.id === `${ws.id}_employeeFull`);
+    const scanOnly = roles.find((r) => r.id === `${ws.id}_employeeScanOnly`);
+    const add = (loginId) =>
+      shared.createTeamMember(device, {
+        workspaceId: ws.id,
+        loginId: `${loginId}-${suffix}`,
+        displayName: loginId,
+        password: "password123",
+        role: full,
+      });
+
+    const first = await add("one");
+    await assert.rejects(add("two"), /EMPLOYEE_LIMIT/);
+    await shared.updateTeamMember(device, ws.id, first.id, {
+      displayName: "Renamed",
+      role: scanOnly,
+    });
+    await shared.setUserActiveStatus(device, ws.id, first.id, false);
+    await add("two");
+    await assert.rejects(
+      shared.setUserActiveStatus(device, ws.id, first.id, true),
+      /EMPLOYEE_LIMIT/
+    );
+    const seats = (await adminDb.collection("seats").doc(ws.id).get()).data();
+    assert.equal(seats.admins, 1);
+    assert.equal(seats.employees, 1);
   });
 });

@@ -11,15 +11,16 @@ import {
 } from "@himalaya/shared";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { Tap, SkeletonList } from "../components/ui";
 import { CreateProductQuickModal } from "../components/CreateProductQuickModal";
 import { mapMobileAuthError } from "../lib/authErrors";
 import { getMobileFirebaseClients } from "../lib/firebase";
+import { colors } from "../theme";
 
 interface ScanScreenProps {
   user: User;
@@ -58,7 +59,7 @@ export function ScanScreen({
   const canSeePrice = can(user, "view_price");
   const canAdd = can(user, "add_stock");
   const canRemove = can(user, "remove_stock");
-  const canCreate = can(user, "edit_product");
+  const canCreate = can(user, "create_product");
 
   useEffect(() => {
     return () => {
@@ -187,14 +188,14 @@ export function ScanScreen({
       {!permission?.granted ? (
         <View style={styles.permissionCard}>
           <Text style={styles.hintText}>{t("cameraPermissionRequired")}</Text>
-          <Pressable
+          <Tap
             style={styles.primaryButton}
             onPress={() => void requestPermission()}
           >
             <Text style={styles.primaryButtonText}>
               {t("grantCameraPermissionButton")}
             </Text>
-          </Pressable>
+          </Tap>
         </View>
       ) : (
         <View style={styles.cameraCard}>
@@ -231,14 +232,14 @@ export function ScanScreen({
           value={manualCode}
           onChangeText={setManualCode}
         />
-        <Pressable
+        <Tap
           style={styles.lookupButton}
           onPress={() => triggerScan(manualCode)}
         >
           <Text style={styles.lookupButtonText}>
             {t("lookupBarcodeButton")}
           </Text>
-        </Pressable>
+        </Tap>
       </View>
 
       {feedback ? (
@@ -254,7 +255,7 @@ export function ScanScreen({
 
       {loadingProduct ? (
         <View style={styles.card}>
-          <Text style={styles.muted}>{t("loadingText")}</Text>
+          <SkeletonList rows={2} />
         </View>
       ) : activeBarcode && !product ? (
         <View style={styles.card}>
@@ -264,16 +265,16 @@ export function ScanScreen({
           </Text>
           <View style={styles.rowActions}>
             {canCreate ? (
-              <Pressable
+              <Tap
                 style={styles.primaryButton}
                 onPress={() => setCreateModalVisible(true)}
               >
                 <Text style={styles.primaryButtonText}>
                   {t("createProductForBarcodeButton")}
                 </Text>
-              </Pressable>
+              </Tap>
             ) : null}
-            <Pressable
+            <Tap
               style={styles.secondaryButton}
               onPress={() => {
                 setActiveBarcode(null);
@@ -283,7 +284,7 @@ export function ScanScreen({
               <Text style={styles.secondaryButtonText}>
                 {t("clearScanButton")}
               </Text>
-            </Pressable>
+            </Tap>
           </View>
         </View>
       ) : product ? (
@@ -293,7 +294,7 @@ export function ScanScreen({
               <Text style={styles.cardTitle}>{product.name}</Text>
               <Text style={styles.barcodeText}>{product.barcode}</Text>
             </View>
-            <Pressable
+            <Tap
               onPress={() => {
                 setActiveBarcode(null);
                 setManualCode("");
@@ -301,7 +302,7 @@ export function ScanScreen({
               }}
             >
               <Text style={styles.clearLink}>{t("clearScanButton")}</Text>
-            </Pressable>
+            </Tap>
           </View>
 
           <View style={styles.metricsRow}>
@@ -354,7 +355,7 @@ export function ScanScreen({
 
               <View style={styles.rowActions}>
                 {canAdd ? (
-                  <Pressable
+                  <Tap
                     style={[
                       styles.addBtn,
                       updatingStock && styles.disabled,
@@ -367,10 +368,10 @@ export function ScanScreen({
                         ? t("updatingStockButton")
                         : t("addStockButton")}
                     </Text>
-                  </Pressable>
+                  </Tap>
                 ) : null}
                 {canRemove ? (
-                  <Pressable
+                  <Tap
                     style={[
                       styles.removeBtn,
                       updatingStock && styles.disabled,
@@ -383,7 +384,7 @@ export function ScanScreen({
                         ? t("updatingStockButton")
                         : t("removeStockButton")}
                     </Text>
-                  </Pressable>
+                  </Tap>
                 ) : null}
               </View>
             </View>
@@ -412,36 +413,36 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     justifyContent: "space-between",
-    gap: 12,
+    gap: 16,
     paddingBottom: 16,
   },
   permissionCard: {
-    backgroundColor: "#ffffff",
-    borderColor: "#e4e4e7",
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
     borderWidth: 1,
     borderRadius: 14,
-    padding: 18,
-    gap: 12,
+    padding: 16,
+    gap: 16,
     alignItems: "center",
   },
   hintText: {
     fontSize: 16,
-    color: "#3f3f46",
+    color: colors.ink,
     textAlign: "center",
   },
   cameraCard: {
     borderRadius: 14,
     overflow: "hidden",
-    borderColor: "#e4e4e7",
+    borderColor: colors.line,
     borderWidth: 1,
-    backgroundColor: "#18181b",
+    backgroundColor: colors.ink,
   },
   camera: {
     height: 190,
     width: "100%",
   },
   cameraHint: {
-    color: "#f4f4f5",
+    color: colors.surface,
     fontSize: 14,
     textAlign: "center",
     paddingVertical: 8,
@@ -453,56 +454,56 @@ const styles = StyleSheet.create({
   lookupInput: {
     flex: 1,
     minHeight: 48,
-    backgroundColor: "#ffffff",
-    borderColor: "#d4d4d8",
+    backgroundColor: colors.surface,
+    borderColor: colors.field,
     borderWidth: 1,
     borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     fontSize: 16,
-    color: "#18181b",
+    color: colors.ink,
   },
   lookupButton: {
     minHeight: 48,
-    backgroundColor: "#18181b",
+    backgroundColor: colors.accent,
     borderRadius: 12,
     paddingHorizontal: 16,
     justifyContent: "center",
   },
   lookupButtonText: {
-    color: "#ffffff",
+    color: colors.surface,
     fontSize: 16,
     fontWeight: "600",
   },
   feedback: {
     borderRadius: 12,
-    padding: 12,
+    padding: 16,
     fontSize: 16,
     borderWidth: 1,
   },
   feedbackOk: {
-    backgroundColor: "#ecfdf5",
-    borderColor: "#a7f3d0",
-    color: "#065f46",
+    backgroundColor: colors.accentSoft,
+    borderColor: colors.line,
+    color: colors.accent,
   },
   feedbackErr: {
-    backgroundColor: "#fef2f2",
-    borderColor: "#fecaca",
-    color: "#b91c1c",
+    backgroundColor: "#fbeeeb",
+    borderColor: colors.line,
+    color: colors.warn,
   },
   card: {
-    backgroundColor: "#ffffff",
-    borderColor: "#e4e4e7",
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
     borderWidth: 1,
     borderRadius: 14,
     padding: 16,
-    gap: 12,
+    gap: 16,
   },
   cardHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    gap: 10,
+    gap: 8,
   },
   flexOne: {
     flex: 1,
@@ -510,63 +511,63 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#18181b",
+    color: colors.ink,
   },
   barcodeText: {
     fontSize: 14,
-    color: "#52525b",
-    marginTop: 2,
+    color: colors.muted,
+    marginTop: 0,
   },
   clearLink: {
     minHeight: 44,
     paddingHorizontal: 8,
     fontSize: 16,
-    color: "#52525b",
+    color: colors.muted,
     textDecorationLine: "underline",
   },
   muted: {
     fontSize: 16,
-    color: "#52525b",
+    color: colors.muted,
   },
   metricsRow: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
   },
   metricBox: {
     flex: 1,
-    backgroundColor: "#f4f4f5",
+    backgroundColor: colors.page,
     borderRadius: 10,
-    padding: 12,
+    padding: 16,
   },
   metricLabel: {
     fontSize: 14,
-    color: "#52525b",
+    color: colors.muted,
   },
   metricValue: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#18181b",
-    marginTop: 2,
+    color: colors.ink,
+    marginTop: 0,
   },
   lowStockWarn: {
-    backgroundColor: "#fef3c7",
-    borderColor: "#fde68a",
+    backgroundColor: "#fbeeeb",
+    borderColor: colors.line,
     borderWidth: 1,
-    color: "#92400e",
-    padding: 10,
+    color: colors.warn,
+    padding: 8,
     borderRadius: 10,
     fontSize: 15,
     fontWeight: "600",
   },
   stockControls: {
-    gap: 12,
-    borderTopColor: "#f4f4f5",
+    gap: 16,
+    borderTopColor: colors.line,
     borderTopWidth: 1,
-    paddingTop: 12,
+    paddingTop: 16,
   },
   rowActions: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
   },
   qtyWrap: {
     width: 96,
@@ -577,25 +578,25 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 15,
     fontWeight: "600",
-    color: "#3f3f46",
-    marginBottom: 6,
+    color: colors.ink,
+    marginBottom: 8,
   },
   input: {
     minHeight: 48,
-    backgroundColor: "#ffffff",
-    borderColor: "#d4d4d8",
+    backgroundColor: colors.surface,
+    borderColor: colors.field,
     borderWidth: 1,
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     fontSize: 16,
-    color: "#18181b",
+    color: colors.ink,
   },
   addBtn: {
     flex: 1,
     minHeight: 52,
-    backgroundColor: "#065f46",
-    paddingVertical: 12,
+    backgroundColor: colors.accent,
+    paddingVertical: 16,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
@@ -603,8 +604,8 @@ const styles = StyleSheet.create({
   removeBtn: {
     flex: 1,
     minHeight: 52,
-    backgroundColor: "#b91c1c",
-    paddingVertical: 12,
+    backgroundColor: colors.warn,
+    paddingVertical: 16,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
@@ -613,36 +614,36 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   actionBtnText: {
-    color: "#ffffff",
+    color: colors.surface,
     fontSize: 16,
     fontWeight: "700",
   },
   primaryButton: {
     minHeight: 48,
-    backgroundColor: "#18181b",
-    paddingVertical: 12,
+    backgroundColor: colors.accent,
+    paddingVertical: 16,
     paddingHorizontal: 16,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   primaryButtonText: {
-    color: "#ffffff",
+    color: colors.surface,
     fontSize: 16,
     fontWeight: "600",
   },
   secondaryButton: {
     minHeight: 48,
-    borderColor: "#d4d4d8",
+    borderColor: colors.field,
     borderWidth: 1,
-    paddingVertical: 12,
+    paddingVertical: 16,
     paddingHorizontal: 16,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   secondaryButtonText: {
-    color: "#18181b",
+    color: colors.ink,
     fontSize: 16,
     fontWeight: "500",
   },

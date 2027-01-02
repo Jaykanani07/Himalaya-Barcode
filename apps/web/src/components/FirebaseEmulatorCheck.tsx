@@ -32,20 +32,20 @@ export function FirebaseEmulatorCheck() {
   }
 
   return (
-    <div className="mt-6 border-t border-zinc-200 pt-5">
-      <p className="text-sm font-medium text-zinc-700">
+    <div className="mt-6 border-t border-line pt-6">
+      <p className="text-sm font-medium text-ink">
         {usingEmulators ? t("firebaseEmulatorLabel") : t("firebaseLiveLabel")}
       </p>
       <button
         type="button"
         onClick={handleTest}
         disabled={running}
-        className="mt-3 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50"
+        className="mt-4 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong disabled:opacity-50"
       >
         {running ? t("testWorkspaceRunning") : t("testWorkspaceButton")}
       </button>
       {status ? (
-        <p className="mt-3 rounded bg-zinc-100 px-3 py-2 font-mono text-xs text-zinc-800">
+        <p className="mt-4 rounded bg-page px-4 py-2 font-mono text-xs text-ink">
           {status}
         </p>
       ) : null}

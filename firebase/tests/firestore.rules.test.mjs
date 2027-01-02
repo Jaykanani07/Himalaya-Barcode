@@ -772,5 +772,229 @@ describe("Firestore Security Rules", () => {
     // Denied: scan-only employee cannot create bills or read bills
     await assertFails(getDoc(doc(scanDb, "bills", "bill-1")));
   });
+
+  // Same write shape as createBillTransaction: one unit of each product.
+  function writeBill(db, billId, billNumber, productIds, stock) {
+    const now = "2027-01-01T05:00:00.000Z";
+    const batch = writeBatch(db);
+    for (const productId of productIds) {
+      const histId = `${billId}_${productId}`;
+      batch.update(doc(db, "products", productId), {
+        stock: stock - 1,
+        lastHistoryId: histId,
+        lastBillId: billId,
+        updatedAt: now,
+      });
+      batch.set(doc(db, "stockHistory", histId), {
+        id: histId,
+        workspaceId: WS_A,
+        productId,
+        userId: UID_EMP_FULL,
+        type: "bill",
+        amount: 1,
+        stockBefore: stock,
+        stockAfter: stock - 1,
+        billId,
+        createdAt: now,
+      });
+    }
+    batch.set(doc(db, "bills", billId), {
+      id: billId,
+      workspaceId: WS_A,
+      billNumber,
+      createdBy: UID_EMP_FULL,
+      createdAt: now,
+      customerName: null,
+      lines: productIds.map((productId) => ({ productId, name: "Item", price: 1, quantity: 1 })),
+      quantities: Object.fromEntries(productIds.map((id) => [id, 1])),
+      tax: 0,
+      total: productIds.length,
+    });
+    batch.update(doc(db, "counters", WS_A), { nextBillNumber: billNumber + 1 });
+    return batch.commit();
+  }
+
+  async function seedBulkProducts(ids) {
+    let startBill;
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      startBill = (await getDoc(doc(db, "counters", WS_A))).data().nextBillNumber;
+      for (const id of ids) {
+        await setDoc(doc(db, "products", id), {
+          id,
+          workspaceId: WS_A,
+          name: id,
+          stock: 10,
+          unit: "pcs",
+          barcode: id,
+          archived: false,
+        });
+      }
+    });
+    return startBill;
+  }
+
+  it("saves a 100-line bill and refuses to reuse it for another deduction", async () => {
+    const ids = Array.from({ length: 100 }, (_, i) => `bulk${i}`);
+    const startBill = await seedBulkProducts(ids);
+    // The most expensive case for the rules: a module is switched off.
+    await testEnv.withSecurityRulesDisabled((context) =>
+      updateDoc(doc(context.firestore(), "workspaces", WS_A), {
+        enabled: true,
+        disabledModules: ["backups"],
+      })
+    );
+    const empDb = testEnv.authenticatedContext(UID_EMP_FULL).firestore();
+
+    await assertSucceeds(writeBill(empDb, "billbig", startBill, ids, 10));
+    await assertSucceeds(writeBill(empDb, "billnext", startBill + 1, ["bulk0"], 9));
+
+    // Denied: pointing the product back at an existing bill to move stock again
+    await assertFails(
+      updateDoc(doc(empDb, "products", "bulk0"), {
+        stock: 7,
+        lastHistoryId: "billbig_bulk0",
+        lastBillId: "billbig",
+        updatedAt: "2027-01-01T06:00:00.000Z",
+      })
+    );
+  });
+
+  it("refuses bills from, and hides bills from, users without view_price", async () => {
+    const startBill = await seedBulkProducts(["noprice"]);
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), "users", UID_EMP_FULL), {
+        permissions: ["scan_product", "create_bill"],
+      });
+    });
+    const empDb = testEnv.authenticatedContext(UID_EMP_FULL).firestore();
+
+    await assertFails(writeBill(empDb, "billnoprice", startBill, ["noprice"], 10));
+    await assertFails(getDoc(doc(empDb, "bills", "billbig")));
+  });
 });
 
+describe("Split permissions, switches and member limits", () => {
+  before(async () => {
+    const hostPort = process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080";
+    const [host, portStr] = hostPort.split(":");
+    testEnv = await initializeTestEnvironment({
+      projectId: PROJECT_ID,
+      firestore: {
+        rules: fs.readFileSync(RULES_PATH, "utf8"),
+        host,
+        port: Number(portStr),
+      },
+    });
+  });
+
+  after(async () => {
+    await testEnv.cleanup();
+  });
+
+  beforeEach(async () => {
+    await testEnv.clearFirestore();
+    await seedBaseData();
+  });
+
+  const admin = (fn) => testEnv.withSecurityRulesDisabled((ctx) => fn(ctx.firestore()));
+  const as = (uid) =>
+    testEnv
+      .authenticatedContext(uid, uid === UID_SUPER ? { role: "superAdmin" } : {})
+      .firestore();
+  const grant = (permissions) =>
+    admin((db) =>
+      updateDoc(doc(db, "users", UID_EMP_FULL), { permissions, permsVersion: 2 })
+    );
+  const price = (db) => doc(db, "products", "prod-a1", "private", "pricing");
+  const newPrice = { workspaceId: WS_A, price: 300, updatedAt: "2027-01-02T00:00:00.000Z" };
+  const product = (db) => doc(db, "products", "prod-a1");
+
+  it("separates seeing a price from changing it", async () => {
+    await grant(["scan_product"]);
+    await assertFails(getDoc(price(as(UID_EMP_FULL))));
+
+    await grant(["scan_product", "view_price"]);
+    await assertSucceeds(getDoc(price(as(UID_EMP_FULL))));
+    await assertFails(setDoc(price(as(UID_EMP_FULL)), newPrice));
+
+    await grant(["scan_product", "view_price", "edit_price"]);
+    await assertSucceeds(setDoc(price(as(UID_EMP_FULL)), newPrice));
+    await assertFails(updateDoc(product(as(UID_EMP_FULL)), { name: "Renamed" }));
+  });
+
+  it("separates editing a product from deleting it", async () => {
+    await grant(["scan_product", "edit_product"]);
+    await assertSucceeds(updateDoc(product(as(UID_EMP_FULL)), { name: "Renamed" }));
+    await assertFails(updateDoc(product(as(UID_EMP_FULL)), { archived: true }));
+
+    await grant(["scan_product", "delete_product"]);
+    await assertSucceeds(updateDoc(product(as(UID_EMP_FULL)), { archived: true }));
+    await assertFails(updateDoc(product(as(UID_EMP_FULL)), { name: "Again" }));
+  });
+
+  it("blocks a switched-off module and a disabled workspace", async () => {
+    const history = (db) => doc(db, "stockHistory", "hist-admin-1");
+    await assertSucceeds(getDoc(history(as(UID_ADMIN))));
+
+    await assertSucceeds(
+      updateDoc(doc(as(UID_SUPER), "workspaces", WS_A), { disabledModules: ["history"] })
+    );
+    await assertFails(getDoc(history(as(UID_ADMIN))));
+
+    await assertSucceeds(
+      updateDoc(doc(as(UID_SUPER), "workspaces", WS_A), { enabled: false })
+    );
+    await assertFails(getDoc(product(as(UID_ADMIN))));
+    await assertSucceeds(getDoc(doc(as(UID_ADMIN), "workspaces", WS_A)));
+    await assertFails(updateDoc(doc(as(UID_ADMIN), "workspaces", WS_A), { enabled: true }));
+  });
+
+  it("enforces the employee limit through the seat count", async () => {
+    await admin(async (db) => {
+      await updateDoc(doc(db, "workspaces", WS_A), { maxEmployees: 3 });
+      await setDoc(doc(db, "seats", WS_A), {
+        workspaceId: WS_A,
+        admins: 1,
+        employees: 2,
+        rev: 0,
+        lastUserId: "",
+      });
+    });
+    const member = (uid, seatRev) => ({
+      id: uid,
+      workspaceId: WS_A,
+      displayName: uid,
+      loginId: uid,
+      roleId: "employeeScanOnly",
+      roleName: "Employee (Scan Only)",
+      permissions: ["scan_product"],
+      permsVersion: 2,
+      active: true,
+      seatRev,
+      createdAt: "2027-01-02T00:00:00.000Z",
+    });
+    const add = (uid, rev, employees) => {
+      const db = as(UID_ADMIN);
+      const batch = writeBatch(db);
+      batch.set(doc(db, "users", uid), member(uid, rev));
+      batch.set(doc(db, "seats", WS_A), {
+        workspaceId: WS_A,
+        admins: 1,
+        employees,
+        rev,
+        lastUserId: uid,
+      });
+      return batch.commit();
+    };
+
+    await assertFails(setDoc(doc(as(UID_ADMIN), "users", "no-count"), member("no-count", 1)));
+    await assertFails(add("wrong-count", 1, 2));
+    await assertSucceeds(add("third", 1, 3));
+    await assertFails(add("fourth", 2, 4));
+    // The count cannot be lowered without disabling somebody.
+    await assertFails(
+      updateDoc(doc(as(UID_ADMIN), "seats", WS_A), { employees: 2, rev: 2 })
+    );
+  });
+});

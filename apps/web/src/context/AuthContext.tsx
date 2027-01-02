@@ -5,17 +5,22 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import {
+  effectivePermissions,
   isSuperAdminUser,
   listWorkspaces,
   loadSessionForAuthUser,
   signInWithUserId,
   signOutSession,
+  t,
+  watchAccountDisabled,
+  watchWorkspaceDisabled,
   type SignInParams,
   type User,
   type Workspace,
@@ -168,6 +173,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setWorkspaces([]);
   }, []);
 
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    return watchAccountDisabled(getWebFirebaseClients(), userId, () => {
+      void signOut().then(() => setError(t("errorUserDisabled")));
+    });
+  }, [userId, signOut]);
+
+  const memberWorkspaceId = isSuperAdminUser(user) ? undefined : workspace?.id;
+  useEffect(() => {
+    if (!memberWorkspaceId) return;
+    return watchWorkspaceDisabled(getWebFirebaseClients(), memberWorkspaceId, () => {
+      void signOut().then(() => setError(t("errorWorkspaceDisabled")));
+    });
+  }, [memberWorkspaceId, signOut]);
+
+  // Inside a workspace a super admin also sees only its switched-on modules.
+  const viewer = useMemo(
+    () =>
+      user && isSuperAdminUser(user)
+        ? {
+            ...user,
+            permissions: effectivePermissions(user, workspace?.disabledModules),
+          }
+        : user,
+    [user, workspace?.disabledModules]
+  );
+
   const selectWorkspace = useCallback((ws: Workspace | null) => {
     setWorkspace(ws);
     try {
@@ -205,7 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider
       value={{
-        user,
+        user: viewer,
         workspace,
         workspaces,
         isSuperAdmin: isSuperAdminUser(user),

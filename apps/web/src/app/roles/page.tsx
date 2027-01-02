@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
+  assignedRoleId,
   can,
   createCustomRole,
   deleteCustomRole,
@@ -11,311 +12,262 @@ import {
   updateCustomRole,
   type Permission,
   type Role,
+  type RoleDetails,
   type User,
 } from "@himalaya/shared";
 import { AccessDenied } from "@/components/AccessDenied";
 import { ProtectedLayout } from "@/components/ProtectedLayout";
 import {
-  permissionLabel,
+  permissionFullLabel,
   RolePermissionCheckboxes,
 } from "@/components/RolePermissionCheckboxes";
+import { useToast } from "@/components/Toast";
+import {
+  Button,
+  EmptyState,
+  Field,
+  Modal,
+  ModalActions,
+  PageHeader,
+  ScrollList,
+  SkeletonList,
+  inputClass,
+} from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { mapAuthError } from "@/lib/authErrors";
 import { getWebFirebaseClients } from "@/lib/firebase";
 
+const BATCH = 12;
+
 function RolesContent() {
   const { user, workspace } = useAuth();
-  const [roles, setRoles] = useState<Role[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
-  const [feedback, setFeedback] = useState<{
-    type: "ok" | "err";
-    text: string;
-  } | null>(null);
+  const toast = useToast();
+  const [data, setData] = useState<{ roles: Role[]; users: User[] } | null>(null);
+  const [version, setVersion] = useState(0);
+  const [search, setSearch] = useState("");
+  const [shown, setShown] = useState(BATCH);
+  const [editing, setEditing] = useState<{ role: Role | null } | null>(null);
+  const [removing, setRemoving] = useState<Role | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const [newName, setNewName] = useState("");
-  const [newPerms, setNewPerms] = useState<Permission[]>(["scan_product"]);
-  const [creating, setCreating] = useState(false);
-
-  const [editingRoleId, setEditingRoleId] = useState<string | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editPerms, setEditPerms] = useState<Permission[]>([]);
-  const [savingEdit, setSavingEdit] = useState(false);
-
-  const isSuperAdmin = can(user, "manage_admins");
-
-  const loadData = useCallback(async () => {
-    if (!workspace) return;
-    try {
-      const clients = getWebFirebaseClients();
-      const [rList, uList] = await Promise.all([
-        listWorkspaceRoles(clients, workspace.id),
-        listWorkspaceUsers(clients, workspace.id),
-      ]);
-      setRoles(rList);
-      setUsers(uList);
-    } catch (err) {
-      setFeedback({ type: "err", text: mapAuthError(err) });
-    } finally {
-      setLoadingData(false);
-    }
-  }, [workspace]);
+  const canManage = can(user, "manage_admins");
+  const workspaceId = workspace?.id;
 
   useEffect(() => {
-    if (!isSuperAdmin || !workspace) return;
+    if (!canManage || !workspaceId) return;
     let cancelled = false;
     const clients = getWebFirebaseClients();
     Promise.all([
-      listWorkspaceRoles(clients, workspace.id),
-      listWorkspaceUsers(clients, workspace.id),
+      listWorkspaceRoles(clients, workspaceId),
+      listWorkspaceUsers(clients, workspaceId),
     ])
-      .then(([rList, uList]) => {
-        if (cancelled) return;
-        setRoles(rList);
-        setUsers(uList);
-      })
+      .then(([roles, users]) => !cancelled && setData({ roles, users }))
       .catch((err) => {
-        if (!cancelled) {
-          setFeedback({ type: "err", text: mapAuthError(err) });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadingData(false);
-        }
+        if (cancelled) return;
+        setData({ roles: [], users: [] });
+        toast("err", mapAuthError(err));
       });
     return () => {
       cancelled = true;
     };
-  }, [isSuperAdmin, workspace]);
+  }, [canManage, workspaceId, version, toast]);
 
   if (!user || !workspace) return null;
-  if (!isSuperAdmin) return <AccessDenied />;
+  if (!canManage) return <AccessDenied />;
 
-  async function handleCreateRole(e: FormEvent) {
-    e.preventDefault();
-    if (!workspace) return;
-    setFeedback(null);
-    if (!newName.trim()) {
-      setFeedback({ type: "err", text: t("errorMissingFields") });
-      return;
-    }
+  const needle = search.trim().toLowerCase();
+  const roles = (data?.roles ?? []).filter((r) => r.name.toLowerCase().includes(needle));
+  const memberCount = (role: Role) =>
+    (data?.users ?? []).filter((u) => u.roleId === assignedRoleId(role, workspace.id)).length;
 
-    setCreating(true);
+  async function run(action: () => Promise<void>, done: string): Promise<boolean> {
     try {
-      const clients = getWebFirebaseClients();
-      await createCustomRole(clients, workspace.id, newName, newPerms);
-      setNewName("");
-      setNewPerms(["scan_product"]);
-      setFeedback({ type: "ok", text: t("roleCreatedSuccess") });
-      await loadData();
+      await action();
+      setVersion((v) => v + 1);
+      toast("ok", done);
+      return true;
     } catch (err) {
-      setFeedback({ type: "err", text: mapAuthError(err) });
-    } finally {
-      setCreating(false);
+      toast("err", mapAuthError(err));
+      return false;
     }
   }
 
-  function startEdit(role: Role) {
-    setEditingRoleId(role.id);
-    setEditName(role.name);
-    setEditPerms([...role.permissions]);
-  }
-
-  async function handleSaveEdit(roleId: string) {
-    if (!workspace) return;
-    setFeedback(null);
-    setSavingEdit(true);
-    try {
-      const clients = getWebFirebaseClients();
-      await updateCustomRole(
-        clients,
-        workspace.id,
-        roleId,
-        editName,
-        editPerms
+  async function confirmDelete() {
+    if (!removing) return;
+    if (memberCount(removing) > 0) {
+      toast("err", t("roleInUseError"));
+    } else {
+      setBusy(true);
+      await run(
+        () => deleteCustomRole(getWebFirebaseClients(), removing.id),
+        t("roleDeletedSuccess")
       );
-      setEditingRoleId(null);
-      setFeedback({ type: "ok", text: t("roleUpdatedSuccess") });
-      await loadData();
-    } catch (err) {
-      setFeedback({ type: "err", text: mapAuthError(err) });
-    } finally {
-      setSavingEdit(false);
+      setBusy(false);
     }
-  }
-
-  async function handleDelete(role: Role) {
-    setFeedback(null);
-    const assigned = users.some((u) => u.roleId === role.id);
-    if (assigned) {
-      setFeedback({ type: "err", text: t("roleInUseError") });
-      return;
-    }
-
-    try {
-      const clients = getWebFirebaseClients();
-      await deleteCustomRole(clients, role.id);
-      setFeedback({ type: "ok", text: t("roleDeletedSuccess") });
-      await loadData();
-    } catch (err) {
-      setFeedback({ type: "err", text: mapAuthError(err) });
-    }
+    setRemoving(null);
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("rolesTitle")}
-        </h1>
-        <p className="mt-1 text-sm text-zinc-600">{t("rolesSubtitle")}</p>
-      </div>
+      <PageHeader
+        title={t("rolesTitle")}
+        subtitle={t("rolesSubtitle")}
+        action={<Button onClick={() => setEditing({ role: null })}>+ {t("createRoleButton")}</Button>}
+      />
+      <input
+        type="search"
+        value={search}
+        onChange={(e) => {
+          setSearch(e.target.value);
+          setShown(BATCH);
+        }}
+        placeholder={t("searchRoles")}
+        aria-label={t("searchRoles")}
+        className={`${inputClass} sm:max-w-md`}
+      />
 
-      {feedback ? (
-        <div
-          role="status"
-          className={`rounded-lg border px-4 py-2.5 text-sm ${
-            feedback.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-700"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
-
-      <section className="rounded-xl border border-zinc-200 bg-white p-5">
-        <h2 className="text-base font-semibold text-zinc-900">
-          {t("createRoleTitle")}
-        </h2>
-        <form onSubmit={handleCreateRole} className="mt-4 space-y-4">
-          <div className="max-w-sm">
-            <label
-              htmlFor="customRoleName"
-              className="block text-xs font-medium text-zinc-700"
-            >
-              {t("roleNameLabel")}
-            </label>
-            <input
-              id="customRoleName"
-              type="text"
-              placeholder={t("roleNamePlaceholder")}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <p className="mb-2 text-xs font-medium text-zinc-700">
-              {t("permissionsLabel")}
-            </p>
-            <RolePermissionCheckboxes
-              selected={newPerms}
-              onChange={setNewPerms}
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={creating}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
-          >
-            {creating ? t("creatingRoleButton") : t("createRoleButton")}
-          </button>
-        </form>
-      </section>
-
-      <section className="space-y-3">
-        {loadingData ? (
-          <p className="text-sm text-zinc-500">{t("loadingText")}</p>
+      <section className="rounded-2xl border border-line bg-surface px-4">
+        {!data ? (
+          <SkeletonList />
+        ) : roles.length === 0 ? (
+          <EmptyState text={t("noMatches")} />
         ) : (
-          roles.map((role) => {
-            const isEditing = editingRoleId === role.id;
-            return (
-              <div
-                key={role.id}
-                className="rounded-xl border border-zinc-200 bg-white p-5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-semibold text-zinc-900">
-                      {role.name}
-                    </h3>
-                    <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
-                      {role.isBuiltIn ? t("builtInBadge") : t("customBadge")}
-                    </span>
-                  </div>
-
-                  {!role.isBuiltIn && !isEditing ? (
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => startEdit(role)}
-                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
-                      >
-                        {t("editRoleButton")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDelete(role)}
-                        className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
-                      >
-                        {t("deleteRoleButton")}
-                      </button>
+          <ScrollList
+            hasMore={shown < roles.length}
+            onEndReached={() => setShown((n) => n + BATCH)}
+          >
+            <ul className="divide-y divide-line">
+              {roles.slice(0, shown).map((role) => (
+                <li key={role.id} className="space-y-2 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-heading">
+                        {role.name}
+                        <span className="ml-2 rounded-full bg-page px-2 py-1 text-xs font-normal text-muted">
+                          {role.isBuiltIn ? t("builtInBadge") : t("customBadge")}
+                        </span>
+                      </p>
+                      <p className="text-sm text-muted">
+                        {t("module_team")}: {memberCount(role)}
+                        {role.description ? ` • ${role.description}` : ""}
+                      </p>
                     </div>
-                  ) : null}
-                </div>
-
-                {isEditing ? (
-                  <div className="mt-4 space-y-3 border-t border-zinc-100 pt-4">
-                    <input
-                      type="text"
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      className="w-full max-w-sm rounded-lg border border-zinc-300 px-3 py-2 text-sm"
-                    />
-                    <RolePermissionCheckboxes
-                      selected={editPerms}
-                      onChange={setEditPerms}
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        disabled={savingEdit}
-                        onClick={() => void handleSaveEdit(role.id)}
-                        className="rounded-lg bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
-                      >
-                        {savingEdit ? t("savingButton") : t("saveRoleButton")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingRoleId(null)}
-                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
-                      >
-                        {t("cancelButton")}
-                      </button>
-                    </div>
+                    {role.isBuiltIn ? null : (
+                      <div className="flex gap-2">
+                        <Button variant="secondary" onClick={() => setEditing({ role })}>
+                          {t("editRoleButton")}
+                        </Button>
+                        <Button variant="danger" onClick={() => setRemoving(role)}>
+                          {t("deleteRoleButton")}
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {role.permissions.map((perm) => (
-                      <span
-                        key={perm}
-                        className="rounded-md bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700"
-                      >
-                        {permissionLabel(perm)}
+                      <span key={perm} className="rounded-xl bg-page px-2 py-1 text-xs">
+                        {permissionFullLabel(perm)}
                       </span>
                     ))}
                   </div>
-                )}
-              </div>
-            );
-          })
+                </li>
+              ))}
+            </ul>
+          </ScrollList>
         )}
       </section>
+
+      {editing ? (
+        <RoleForm
+          role={editing.role}
+          hiddenModules={workspace.disabledModules}
+          onClose={() => setEditing(null)}
+          onSave={(details) =>
+            run(
+              () =>
+                editing.role
+                  ? updateCustomRole(getWebFirebaseClients(), workspace.id, editing.role, details)
+                  : createCustomRole(getWebFirebaseClients(), workspace.id, details),
+              editing.role ? t("roleUpdatedSuccess") : t("roleCreatedSuccess")
+            )
+          }
+        />
+      ) : null}
+
+      {removing ? (
+        <Modal title={`${t("deleteRoleButton")}: ${removing.name}`} onClose={() => setRemoving(null)}>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setRemoving(null)}>
+              {t("cancelButton")}
+            </Button>
+            <Button variant="danger" busy={busy} onClick={() => void confirmDelete()}>
+              {t("deleteRoleButton")}
+            </Button>
+          </div>
+        </Modal>
+      ) : null}
     </div>
+  );
+}
+
+function RoleForm({
+  role,
+  hiddenModules,
+  onClose,
+  onSave,
+}: {
+  role: Role | null;
+  hiddenModules: Parameters<typeof RolePermissionCheckboxes>[0]["hiddenModules"];
+  onClose: () => void;
+  onSave: (details: RoleDetails) => Promise<boolean>;
+}) {
+  const [name, setName] = useState(role?.name ?? "");
+  const [description, setDescription] = useState(role?.description ?? "");
+  const [permissions, setPermissions] = useState<Permission[]>(
+    role?.permissions ?? ["scan_product"]
+  );
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const ok = await onSave({ name, description, permissions });
+    setBusy(false);
+    if (ok) onClose();
+  }
+
+  return (
+    <Modal wide title={role ? t("editRoleButton") : t("createRoleTitle")} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label={t("roleNameLabelText")}>
+          <input
+            required
+            maxLength={50}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+        <Field label={t("roleDescriptionLabel")}>
+          <input
+            maxLength={200}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+        <RolePermissionCheckboxes
+          selected={permissions}
+          onChange={setPermissions}
+          hiddenModules={hiddenModules}
+        />
+        <ModalActions
+          onCancel={onClose}
+          busy={busy}
+          submitLabel={role ? t("saveRoleButton") : t("createRoleButton")}
+        />
+      </form>
+    </Modal>
   );
 }
 
@@ -326,4 +278,3 @@ export default function RolesPage() {
     </ProtectedLayout>
   );
 }
-

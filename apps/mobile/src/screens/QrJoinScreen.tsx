@@ -6,13 +6,14 @@ import {
 } from "@himalaya/shared";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { Tap } from "../components/ui";
 import type { JoinedWorkspace } from "../lib/workspaceStorage";
+import { colors } from "../theme";
 
 interface QrJoinScreenProps {
   onJoined: (joined: JoinedWorkspace) => Promise<void> | void;
@@ -85,14 +86,14 @@ export function QrJoinScreen({ onJoined }: QrJoinScreenProps) {
           <Text style={styles.permissionText}>
             {t("cameraPermissionRequired")}
           </Text>
-          <Pressable
+          <Tap
             style={styles.primaryButton}
             onPress={() => void requestPermission()}
           >
             <Text style={styles.primaryButtonText}>
               {t("grantCameraPermissionButton")}
             </Text>
-          </Pressable>
+          </Tap>
         </View>
       ) : (
         <View style={styles.cameraWrapper}>
@@ -109,12 +110,12 @@ export function QrJoinScreen({ onJoined }: QrJoinScreenProps) {
         </View>
       )}
 
-      <Pressable
+      <Tap
         style={styles.linkButton}
         onPress={() => setShowManual((prev) => !prev)}
       >
         <Text style={styles.linkText}>{t("manualWorkspaceCodeToggle")}</Text>
-      </Pressable>
+      </Tap>
 
       {showManual ? (
         <View style={styles.manualBox}>
@@ -126,12 +127,12 @@ export function QrJoinScreen({ onJoined }: QrJoinScreenProps) {
             value={manualInput}
             onChangeText={setManualInput}
           />
-          <Pressable
+          <Tap
             style={styles.primaryButton}
             onPress={() => void handleManualContinue()}
           >
             <Text style={styles.primaryButtonText}>{t("continueButton")}</Text>
-          </Pressable>
+          </Tap>
         </View>
       ) : null}
     </View>
@@ -141,50 +142,50 @@ export function QrJoinScreen({ onJoined }: QrJoinScreenProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fafafa",
-    padding: 20,
+    backgroundColor: colors.page,
+    padding: 24,
     justifyContent: "center",
   },
   brand: {
     fontSize: 12,
     fontWeight: "600",
     textTransform: "uppercase",
-    color: "#71717a",
+    color: colors.muted,
     marginBottom: 4,
   },
   title: {
     fontSize: 22,
     fontWeight: "700",
-    color: "#18181b",
+    color: colors.ink,
   },
   subtitle: {
     marginTop: 4,
     fontSize: 14,
-    color: "#52525b",
+    color: colors.muted,
     marginBottom: 16,
   },
   error: {
-    backgroundColor: "#fef2f2",
-    borderColor: "#fecaca",
+    backgroundColor: "#fbeeeb",
+    borderColor: colors.line,
     borderWidth: 1,
-    color: "#b91c1c",
-    padding: 10,
+    color: colors.warn,
+    padding: 8,
     borderRadius: 8,
     fontSize: 13,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   permissionBox: {
-    backgroundColor: "#ffffff",
-    borderColor: "#e4e4e7",
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
     borderWidth: 1,
     borderRadius: 12,
     padding: 16,
     alignItems: "center",
-    gap: 12,
+    gap: 16,
   },
   permissionText: {
     fontSize: 14,
-    color: "#3f3f46",
+    color: colors.ink,
     textAlign: "center",
   },
   cameraWrapper: {
@@ -193,7 +194,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: "#000000",
     borderWidth: 1,
-    borderColor: "#e4e4e7",
+    borderColor: colors.line,
   },
   camera: {
     flex: 1,
@@ -201,36 +202,36 @@ const styles = StyleSheet.create({
   linkButton: {
     marginTop: 16,
     alignItems: "center",
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   linkText: {
     fontSize: 13,
-    color: "#18181b",
+    color: colors.ink,
     textDecorationLine: "underline",
   },
   manualBox: {
-    marginTop: 10,
-    gap: 10,
+    marginTop: 8,
+    gap: 8,
   },
   input: {
-    backgroundColor: "#ffffff",
-    borderColor: "#d4d4d8",
+    backgroundColor: colors.surface,
+    borderColor: colors.field,
     borderWidth: 1,
     borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     fontSize: 14,
-    color: "#18181b",
+    color: colors.ink,
   },
   primaryButton: {
-    backgroundColor: "#18181b",
-    paddingVertical: 12,
+    backgroundColor: colors.accent,
+    paddingVertical: 16,
     paddingHorizontal: 16,
     borderRadius: 8,
     alignItems: "center",
   },
   primaryButtonText: {
-    color: "#ffffff",
+    color: colors.surface,
     fontSize: 14,
     fontWeight: "600",
   },

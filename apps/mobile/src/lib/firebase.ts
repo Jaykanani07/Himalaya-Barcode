@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { initFirebase, type FirebaseClients } from "@himalaya/shared";
 
 let cachedClients: FirebaseClients | null = null;
@@ -18,7 +19,8 @@ export function getMobileFirebaseClients(): FirebaseClients {
     {
       enabled: process.env.EXPO_PUBLIC_USE_FIREBASE_EMULATORS === "true",
       host: process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST || "127.0.0.1",
-    }
+    },
+    { authStorage: AsyncStorage }
   );
 
   return cachedClients;

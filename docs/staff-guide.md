@@ -1,6 +1,6 @@
 # Staff Quick Guide — Himalaya Inventory & Billing
 
-Welcome! Use this one-page guide to install the app, join the shop workspace, log in, scan products, update stock, and create bills.
+Welcome! Use this one-page guide to install the app, log in, scan products, update stock, and create bills.
 
 ---
 
@@ -18,25 +18,16 @@ Welcome! Use this one-page guide to install the app, join the shop workspace, lo
 
 ---
 
-## 2. Join the Shop Workspace (One Time)
+## 2. Log In
 
-- **Android app:** On first launch, allow camera access and scan the **Workspace QR** shown on the admin's **Workspace QR** screen.
-- **iPhone web app:** On the sign-in screen, enter the **Workspace ID** provided by your admin (for example `xyz`).
-
-*(Never share the Workspace QR outside shop staff. If it is ever leaked, an admin can tap **Regenerate QR** to block old QR codes.)*
-
----
-
-## 3. Log In
-
-1. Enter your **User ID** and **Password** given to you by an admin.
-2. Tap **Sign in**.
-3. You will only see the tabs and prices allowed for your role.
-4. To switch users or workspaces, open the **Account** tab (or top-right menu on iPhone) and tap **Sign out** or **Change workspace**.
+1. Enter the **User ID** and **Password** an admin gave you, then tap **Login**. There is no QR code or Workspace ID to enter: your account already belongs to your shop.
+2. You only see the screens and prices your role allows.
+3. To switch users, tap **Sign out**.
+4. Forgot your password? Ask the shop owner to reset it.
 
 ---
 
-## 4. Scan a Product & Add or Remove Stock
+## 3. Scan a Product & Add or Remove Stock
 
 1. Open the **Scan** tab (on iPhone, tap **Start camera** and allow rear-camera access).
 2. Point the camera at the **Code 128 barcode** on the product label (about 15–25 cm away in good light). The camera pauses for 1 second after each scan so it does not double-count.
@@ -44,15 +35,26 @@ Welcome! Use this one-page guide to install the app, join the shop workspace, lo
 3. Check the product name, current stock, and price (if your role allows).
 4. Enter the **Quantity** (and optional note), then tap **Add stock** (new arrival) or **Remove stock** (damage/adjustment).
    - If a **Low stock** warning appears, tell an admin to reorder.
-   - Look for the **Offline** badge if internet drops: stock changes made offline are queued and sync automatically when internet returns.
+   - Look for the **Offline** badge if internet drops: stock changes made offline are saved and sent when the internet returns. On Android, keep the app open until then. Bills need internet.
 
 ---
 
-## 5. Create a Bill & Print / Share PDF
+## 4. Create a Bill & Print / Share PDF
+
+Billing needs internet and a role that can see prices.
 
 1. Open the **Bill** (or **Billing**) tab → **New bill**.
 2. Scan each product barcode (scanning the same item again increases its quantity by 1). You can also adjust quantities with **+** / **-**.
 3. Enter the customer name if needed, check the running total, and tap **Finish bill**.
 4. Tap **Print / Save PDF** (choose **Standard PDF**, **80 mm**, or **58 mm** paper width) to print via AirPrint / Android system print, or tap **Share bill** on iPhone.
 5. To view or reprint an older bill, switch to **Saved bills** and tap **Open**.
+
+---
+
+## 5. Managers: Team and Roles (website)
+
+- **Team** → **Add member**: enter the name, User ID and password, then pick a role. The screen shows how many places are used out of your limit.
+- Use the switch next to a person to stop or restore their login.
+- **Roles**: tick what a role may do. **See price** shows prices; **Change price** lets the person edit them.
+- If a menu or button is missing, your role does not include it. Ask your manager.
 

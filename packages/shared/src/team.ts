@@ -8,17 +8,22 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   query,
+  runTransaction,
   setDoc,
-  updateDoc,
   where,
   writeBatch,
 } from "firebase/firestore";
 import { loginIdToEmail, normalizeLoginId } from "./auth";
 import { getSecondaryAuth, type FirebaseClients } from "./firebase";
-import type { Permission } from "./permissions";
-import type { Role, User } from "./types";
+import {
+  PERMISSIONS_VERSION,
+  effectivePermissions,
+  type Permission,
+} from "./permissions";
+import type { Role, Seats, User, Workspace } from "./types";
 
 export interface CreateTeamMemberParams {
   workspaceId: string;
@@ -52,94 +57,206 @@ export async function listWorkspaceRoles(
   );
   const snap = await getDocs(q);
   return snap.docs
-    .map((d) => d.data() as Role)
+    .map((d) => {
+      const role = d.data() as Role;
+      return { ...role, permissions: effectivePermissions(role) };
+    })
     .sort((a, b) => {
       if (a.isBuiltIn !== b.isBuiltIn) return a.isBuiltIn ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
 }
 
-/**
- * Creates a team member using the secondary Firebase Auth app fallback
- * (free Spark plan, no Cloud Functions needed) while keeping the admin signed in.
- */
-export async function createTeamMember(
-  clients: FirebaseClients,
-  params: CreateTeamMemberParams
-): Promise<User> {
-  const cleanLoginId = normalizeLoginId(params.loginId);
-  const displayName = params.displayName.trim();
-  if (!cleanLoginId || !displayName || params.password.length < 6) {
-    throw new Error("INVALID_TEAM_MEMBER_FIELDS");
-  }
+/** Built-in roles are stored per workspace; users keep the bare key ("admin"). */
+export function assignedRoleId(role: Role, workspaceId: string): string {
+  const prefix = `${workspaceId}_`;
+  return role.isBuiltIn && role.id.startsWith(prefix)
+    ? role.id.slice(prefix.length)
+    : role.id;
+}
 
-  const email = loginIdToEmail(cleanLoginId);
+type SeatClass = "admin" | "employee" | null;
+
+function seatClass(user: Pick<User, "active" | "roleId"> | null): SeatClass {
+  if (!user || !user.active) return null;
+  return user.roleId === "admin" ? "admin" : "employee";
+}
+
+/** Throws when taking a seat of this kind would pass the workspace's limit. */
+function assertSeatFree(
+  workspace: Workspace | undefined,
+  seats: Seats,
+  kind: SeatClass
+): void {
+  if (kind === "admin" && workspace?.maxAdmins !== undefined) {
+    if (seats.admins >= workspace.maxAdmins) throw new Error("ADMIN_LIMIT");
+  }
+  if (kind === "employee" && workspace?.maxEmployees !== undefined) {
+    if (seats.employees >= workspace.maxEmployees) {
+      throw new Error("EMPLOYEE_LIMIT");
+    }
+  }
+}
+
+/**
+ * Writes a user document and keeps seats/{workspaceId} in step, so the member
+ * limits hold even when two people add someone at once.
+ */
+async function writeMember(
+  clients: FirebaseClients,
+  workspaceId: string,
+  userId: string,
+  /** The new account, or a change to apply to the saved one. */
+  write: User | ((current: User) => User)
+): Promise<User> {
+  const userRef = doc(clients.db, "users", userId);
+  const seatsRef = doc(clients.db, "seats", workspaceId);
+  const workspaceRef = doc(clients.db, "workspaces", workspaceId);
+
+  return runTransaction(clients.db, async (tx) => {
+    const seatsSnap = await tx.get(seatsRef);
+    const workspaceSnap = await tx.get(workspaceRef);
+    let current: User | null = null;
+    let next: User;
+    if (typeof write === "function") {
+      current = ((await tx.get(userRef)).data() as User | undefined) ?? null;
+      if (!current) throw new Error("PROFILE_NOT_FOUND");
+      next = write(current);
+    } else {
+      next = write;
+    }
+
+    const before = seatClass(current);
+    const after = seatClass(next);
+    if (!seatsSnap.exists() || before === after) {
+      tx.set(userRef, next);
+      return next;
+    }
+
+    const seats = seatsSnap.data() as Seats;
+    assertSeatFree(workspaceSnap.data() as Workspace | undefined, seats, after);
+    const rev = seats.rev + 1;
+    const saved = { ...next, seatRev: rev };
+    tx.set(userRef, saved);
+    tx.set(seatsRef, {
+      workspaceId,
+      admins: seats.admins + Number(after === "admin") - Number(before === "admin"),
+      employees:
+        seats.employees + Number(after === "employee") - Number(before === "employee"),
+      rev,
+      lastUserId: userId,
+    } satisfies Seats);
+    return saved;
+  });
+}
+
+/**
+ * Creates the sign-in account on the secondary Auth app, which keeps the admin
+ * signed in (free Spark plan, no Cloud Functions needed).
+ */
+export async function createAuthAccount(
+  clients: FirebaseClients,
+  loginId: string,
+  password: string
+): Promise<string> {
   const secondaryAuth = getSecondaryAuth(clients);
   const cred = await createUserWithEmailAndPassword(
     secondaryAuth,
-    email,
-    params.password
+    loginIdToEmail(loginId),
+    password
   );
-  const newUid = cred.user.uid;
   await signOut(secondaryAuth);
+  return cred.user.uid;
+}
 
-  // Use role key suffix for built-in roles so Firestore Rules match roleId == "admin".
-  const builtInPrefix = `${params.workspaceId}_`;
-  const normalizedRoleId =
-    params.role.isBuiltIn && params.role.id.startsWith(builtInPrefix)
-      ? params.role.id.slice(builtInPrefix.length)
-      : params.role.id;
-
-  if (normalizedRoleId === "superAdmin") {
+export function buildMember(
+  userId: string,
+  params: Omit<CreateTeamMemberParams, "password">
+): User {
+  const loginId = normalizeLoginId(params.loginId);
+  const displayName = params.displayName.trim();
+  const roleId = assignedRoleId(params.role, params.workspaceId);
+  if (!loginId || !displayName || roleId === "superAdmin") {
     throw new Error("INVALID_TEAM_MEMBER_FIELDS");
   }
-
   const now = new Date().toISOString();
-  const newUser: User = {
-    id: newUid,
+  return {
+    id: userId,
     workspaceId: params.workspaceId,
     displayName,
-    loginId: cleanLoginId,
-    roleId: normalizedRoleId,
+    loginId,
+    roleId,
     roleName: params.role.name,
     permissions: [...params.role.permissions],
+    permsVersion: PERMISSIONS_VERSION,
     active: true,
     createdAt: now,
     updatedAt: now,
   };
+}
 
-  await setDoc(doc(clients.db, "users", newUid), newUser);
-  return newUser;
+export async function createTeamMember(
+  clients: FirebaseClients,
+  params: CreateTeamMemberParams
+): Promise<User> {
+  // Check everything first so a refused member leaves no orphan sign-in account.
+  const draft = buildMember("new", params);
+  if (params.password.length < 6) {
+    throw new Error("INVALID_TEAM_MEMBER_FIELDS");
+  }
+  const [seatsSnap, workspaceSnap] = await Promise.all([
+    getDoc(doc(clients.db, "seats", params.workspaceId)),
+    getDoc(doc(clients.db, "workspaces", params.workspaceId)),
+  ]);
+  if (seatsSnap.exists()) {
+    assertSeatFree(
+      workspaceSnap.data() as Workspace | undefined,
+      seatsSnap.data() as Seats,
+      seatClass(draft)
+    );
+  }
+
+  const userId = await createAuthAccount(clients, draft.loginId, params.password);
+  const member = { ...draft, id: userId };
+  return writeMember(clients, params.workspaceId, userId, member);
+}
+
+async function changeMember(
+  clients: FirebaseClients,
+  workspaceId: string,
+  userId: string,
+  patch: Partial<User>
+): Promise<void> {
+  await writeMember(clients, workspaceId, userId, (current) => ({
+    ...current,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  }));
 }
 
 export async function setUserActiveStatus(
   clients: FirebaseClients,
+  workspaceId: string,
   userId: string,
   active: boolean
 ): Promise<void> {
-  await updateDoc(doc(clients.db, "users", userId), {
-    active,
-    updatedAt: new Date().toISOString(),
-  });
+  await changeMember(clients, workspaceId, userId, { active });
 }
 
-export async function updateTeamMemberRole(
+export async function updateTeamMember(
   clients: FirebaseClients,
-  userId: string,
   workspaceId: string,
-  role: Role
+  userId: string,
+  changes: { displayName: string; role: Role }
 ): Promise<void> {
-  const builtInPrefix = `${workspaceId}_`;
-  const normalizedRoleId =
-    role.isBuiltIn && role.id.startsWith(builtInPrefix)
-      ? role.id.slice(builtInPrefix.length)
-      : role.id;
-
-  await updateDoc(doc(clients.db, "users", userId), {
-    roleId: normalizedRoleId,
-    roleName: role.name,
-    permissions: [...role.permissions],
-    updatedAt: new Date().toISOString(),
+  const displayName = changes.displayName.trim();
+  if (!displayName) throw new Error("INVALID_TEAM_MEMBER_FIELDS");
+  await changeMember(clients, workspaceId, userId, {
+    displayName,
+    roleId: assignedRoleId(changes.role, workspaceId),
+    roleName: changes.role.name,
+    permissions: [...changes.role.permissions],
+    permsVersion: PERMISSIONS_VERSION,
   });
 }
 
@@ -172,60 +289,65 @@ export async function resetTeamMemberPassword(
   }
 }
 
+export interface RoleDetails {
+  name: string;
+  description: string;
+  permissions: Permission[];
+}
+
+function cleanRole(details: RoleDetails): RoleDetails {
+  const name = details.name.trim();
+  if (!name) throw new Error("INVALID_ROLE_NAME");
+  return {
+    name,
+    description: details.description.trim().slice(0, 200),
+    permissions: [...details.permissions],
+  };
+}
+
 export async function createCustomRole(
   clients: FirebaseClients,
   workspaceId: string,
-  name: string,
-  permissions: Permission[]
-): Promise<Role> {
-  const cleanName = name.trim();
-  if (!cleanName) {
-    throw new Error("INVALID_ROLE_NAME");
-  }
+  details: RoleDetails
+): Promise<void> {
   const ref = doc(collection(clients.db, "roles"));
-  const role: Role = {
+  await setDoc(ref, {
+    ...cleanRole(details),
     id: ref.id,
     workspaceId,
-    name: cleanName,
-    permissions: [...permissions],
+    permsVersion: PERMISSIONS_VERSION,
     isBuiltIn: false,
     createdAt: new Date().toISOString(),
-  };
-  await setDoc(ref, role);
-  return role;
+  } satisfies Role);
 }
 
+/** Saves a role and hands the new permissions to everyone who has it. */
 export async function updateCustomRole(
   clients: FirebaseClients,
   workspaceId: string,
-  roleId: string,
-  name: string,
-  permissions: Permission[]
+  role: Role,
+  details: RoleDetails
 ): Promise<void> {
-  const cleanName = name.trim();
-  if (!cleanName) {
-    throw new Error("INVALID_ROLE_NAME");
-  }
-
+  const clean = cleanRole(details);
   const batch = writeBatch(clients.db);
-  batch.update(doc(clients.db, "roles", roleId), {
-    name: cleanName,
-    permissions: [...permissions],
+  batch.update(doc(clients.db, "roles", role.id), {
+    ...clean,
+    permsVersion: PERMISSIONS_VERSION,
   });
 
-  // Sync permissions to users currently assigned to this custom role.
   const usersSnap = await getDocs(
     query(
       collection(clients.db, "users"),
       where("workspaceId", "==", workspaceId),
-      where("roleId", "==", roleId)
+      where("roleId", "==", assignedRoleId(role, workspaceId))
     )
   );
   const now = new Date().toISOString();
   for (const userDoc of usersSnap.docs) {
     batch.update(userDoc.ref, {
-      roleName: cleanName,
-      permissions: [...permissions],
+      roleName: clean.name,
+      permissions: clean.permissions,
+      permsVersion: PERMISSIONS_VERSION,
       updatedAt: now,
     });
   }
@@ -239,4 +361,3 @@ export async function deleteCustomRole(
 ): Promise<void> {
   await deleteDoc(doc(clients.db, "roles", roleId));
 }
-

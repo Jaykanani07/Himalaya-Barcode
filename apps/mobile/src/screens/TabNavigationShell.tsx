@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import {
   APP_NAME,
+  MODULES,
+  MODULE_PERMISSIONS,
   can,
   canAny,
   isSuperAdminUser,
@@ -10,18 +12,19 @@ import {
   type Workspace,
 } from "@himalaya/shared";
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { Tap } from "../components/ui";
 import { useOfflineStatus } from "../lib/useOfflineStatus";
 import { BillingScreen } from "./BillingScreen";
 import { HistoryScreen } from "./HistoryScreen";
 import { ScanScreen } from "./ScanScreen";
 
 export type MobileTabKey = "scan" | "history" | "billing" | "account";
+import { colors } from "../theme";
 
 export function getAllowedTabsForUser(user: User): MobileTabKey[] {
   const tabs: MobileTabKey[] = [];
@@ -31,7 +34,7 @@ export function getAllowedTabsForUser(user: User): MobileTabKey[] {
   if (canAny(user, ["view_all_history", "view_own_history"])) {
     tabs.push("history");
   }
-  if (can(user, "create_bill")) {
+  if (canAny(user, ["create_bill", "view_bills"]) && can(user, "view_price")) {
     tabs.push("billing");
   }
   tabs.push("account");
@@ -59,6 +62,12 @@ export function TabNavigationShell({
   const effectiveTab = allowedTabs.includes(activeTab)
     ? activeTab
     : allowedTabs[0];
+
+  // Scan sits in the middle of the bottom bar, as a raised button.
+  const barTabs: MobileTabKey[] = allowedTabs.filter((tab) => tab !== "scan");
+  if (allowedTabs.includes("scan")) {
+    barTabs.splice(Math.floor(barTabs.length / 2), 0, "scan");
+  }
 
   const tabLabel = (key: MobileTabKey): string => {
     switch (key) {
@@ -129,46 +138,59 @@ export function TabNavigationShell({
               <View style={styles.permWrap}>
                 {user.permissions.map((perm) => (
                   <Text key={perm} style={styles.permPill}>
-                    {t(`perm_${perm}` as TranslationKey)}
+                    {`${t(
+                      `module_${MODULES.find((m) => MODULE_PERMISSIONS[m].includes(perm))}` as TranslationKey
+                    )}: ${t(`perm_${perm}` as TranslationKey)}`}
                   </Text>
                 ))}
               </View>
             </View>
 
             {isSuperAdminUser(user) && onSwitchWorkspace ? (
-              <Pressable
+              <Tap
                 style={styles.secondaryButton}
                 onPress={onSwitchWorkspace}
               >
                 <Text style={styles.secondaryButtonText}>
                   {t("switchWorkspaceButton")}
                 </Text>
-              </Pressable>
+              </Tap>
             ) : null}
 
-            <Pressable
+            <Tap
               style={styles.primaryButton}
               onPress={() => void onSignOut()}
             >
               <Text style={styles.primaryButtonText}>{t("signOutButton")}</Text>
-            </Pressable>
+            </Tap>
           </View>
         ) : null}
       </ScrollView>
 
       <View style={styles.tabBar}>
-        {allowedTabs.map((tab) => {
+        {barTabs.map((tab) => {
           const active = tab === effectiveTab;
           return (
-            <Pressable
+            <Tap
               key={tab}
-              style={[styles.tabItem, active && styles.tabItemActive]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              style={styles.tabItem}
               onPress={() => setActiveTab(tab)}
             >
-              <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                {tabLabel(tab)}
-              </Text>
-            </Pressable>
+              {tab === "scan" ? (
+                <View style={styles.scanButton}>
+                  <Text style={styles.scanButtonText}>{tabLabel(tab)}</Text>
+                </View>
+              ) : (
+                <>
+                  <View style={[styles.tabDot, active && styles.tabDotActive]} />
+                  <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                    {tabLabel(tab)}
+                  </Text>
+                </>
+              )}
+            </Tap>
           );
         })}
       </View>
@@ -179,14 +201,14 @@ export function TabNavigationShell({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#fafafa",
+    backgroundColor: colors.page,
   },
   header: {
-    backgroundColor: "#ffffff",
-    borderBottomColor: "#e4e4e7",
+    backgroundColor: colors.surface,
+    borderBottomColor: colors.line,
     borderBottomWidth: 1,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -198,17 +220,17 @@ const styles = StyleSheet.create({
   shopName: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#18181b",
+    color: colors.ink,
   },
   userSub: {
     fontSize: 14,
-    color: "#52525b",
-    marginTop: 2,
+    color: colors.muted,
+    marginTop: 0,
   },
   offlineBadge: {
-    backgroundColor: "#fef3c7",
-    color: "#92400e",
-    paddingHorizontal: 10,
+    backgroundColor: "#fbeeeb",
+    color: colors.warn,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
     fontSize: 14,
@@ -219,11 +241,11 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   accountStack: {
-    gap: 14,
+    gap: 16,
   },
   card: {
-    backgroundColor: "#ffffff",
-    borderColor: "#e4e4e7",
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
     borderWidth: 1,
     borderRadius: 14,
     padding: 16,
@@ -232,78 +254,97 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#18181b",
+    color: colors.ink,
   },
   cardBody: {
     fontSize: 16,
-    color: "#52525b",
+    color: colors.muted,
   },
   permWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
-    marginTop: 6,
+    marginTop: 8,
   },
   permPill: {
-    backgroundColor: "#f4f4f5",
-    color: "#27272a",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    backgroundColor: colors.page,
+    color: colors.ink,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
     borderRadius: 8,
     fontSize: 14,
   },
   primaryButton: {
     minHeight: 48,
-    backgroundColor: "#18181b",
-    paddingVertical: 12,
+    backgroundColor: colors.accent,
+    paddingVertical: 16,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   primaryButtonText: {
-    color: "#ffffff",
+    color: colors.surface,
     fontSize: 16,
     fontWeight: "600",
   },
   secondaryButton: {
     minHeight: 48,
-    borderColor: "#d4d4d8",
+    borderColor: colors.field,
     borderWidth: 1,
-    backgroundColor: "#ffffff",
-    paddingVertical: 12,
+    backgroundColor: colors.surface,
+    paddingVertical: 16,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   secondaryButtonText: {
-    color: "#18181b",
+    color: colors.ink,
     fontSize: 16,
     fontWeight: "600",
   },
   tabBar: {
     flexDirection: "row",
-    backgroundColor: "#ffffff",
-    borderTopColor: "#e4e4e7",
+    backgroundColor: colors.surface,
+    borderTopColor: colors.line,
     borderTopWidth: 1,
   },
   tabItem: {
     flex: 1,
-    minHeight: 52,
-    paddingVertical: 14,
+    minHeight: 60,
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
   },
-  tabItemActive: {
-    borderTopColor: "#18181b",
-    borderTopWidth: 3,
+  tabDot: {
+    width: 18,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "transparent",
+  },
+  tabDotActive: {
+    backgroundColor: colors.accent,
   },
   tabText: {
-    fontSize: 15,
-    color: "#71717a",
+    fontSize: 14,
+    color: colors.muted,
     fontWeight: "500",
   },
   tabTextActive: {
-    color: "#18181b",
+    color: colors.accent,
+    fontWeight: "700",
+  },
+  scanButton: {
+    minWidth: 72,
+    height: 48,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    backgroundColor: colors.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scanButtonText: {
+    color: colors.surface,
+    fontSize: 15,
     fontWeight: "700",
   },
 });

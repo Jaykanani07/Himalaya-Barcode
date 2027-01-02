@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { createProduct, t, type User, type Workspace } from "@himalaya/shared";
+import { can, createProduct, t, type User, type Workspace } from "@himalaya/shared";
 import {
   Modal,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { Tap } from "./ui";
 import { mapMobileAuthError } from "../lib/authErrors";
 import { getMobileFirebaseClients } from "../lib/firebase";
+import { colors } from "../theme";
 
 interface CreateProductQuickModalProps {
   visible: boolean;
@@ -34,6 +35,8 @@ export function CreateProductQuickModal({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const canEditPrice = can(user, "edit_price");
+
   async function handleSave() {
     setError(null);
     if (!name.trim()) {
@@ -54,7 +57,7 @@ export function CreateProductQuickModal({
         workspacePrefix: workspace.prefix,
         userId: user.id,
         name,
-        price: parsedPrice,
+        price: canEditPrice ? parsedPrice : undefined,
         unit,
         barcode: initialBarcode,
         allowNegativeStock: workspace.allowNegativeStock,
@@ -89,6 +92,7 @@ export function CreateProductQuickModal({
           />
 
           <View style={styles.row}>
+            {canEditPrice ? (
             <View style={styles.half}>
               <Text style={styles.label}>{t("productPriceLabel")}</Text>
               <TextInput
@@ -98,6 +102,7 @@ export function CreateProductQuickModal({
                 onChangeText={setPrice}
               />
             </View>
+            ) : null}
             <View style={styles.half}>
               <Text style={styles.label}>{t("productUnitLabel")}</Text>
               <TextInput
@@ -109,10 +114,10 @@ export function CreateProductQuickModal({
           </View>
 
           <View style={styles.actions}>
-            <Pressable style={styles.cancelBtn} onPress={onClose}>
+            <Tap style={styles.cancelBtn} onPress={onClose}>
               <Text style={styles.cancelText}>{t("cancelButton")}</Text>
-            </Pressable>
-            <Pressable
+            </Tap>
+            <Tap
               style={[styles.saveBtn, saving && styles.disabled]}
               disabled={saving}
               onPress={() => void handleSave()}
@@ -122,7 +127,7 @@ export function CreateProductQuickModal({
                   ? t("savingProductButton")
                   : t("createProductButton")}
               </Text>
-            </Pressable>
+            </Tap>
           </View>
         </View>
       </View>
@@ -135,32 +140,32 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",
     justifyContent: "center",
-    padding: 20,
+    padding: 24,
   },
   sheet: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: 18,
+    padding: 16,
     gap: 8,
   },
   title: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#18181b",
+    color: colors.ink,
   },
   barcodeTag: {
     alignSelf: "flex-start",
-    backgroundColor: "#f4f4f5",
+    backgroundColor: colors.page,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
     fontSize: 12,
     fontWeight: "600",
-    color: "#27272a",
+    color: colors.ink,
   },
   error: {
-    backgroundColor: "#fef2f2",
-    color: "#b91c1c",
+    backgroundColor: "#fbeeeb",
+    color: colors.warn,
     padding: 8,
     borderRadius: 6,
     fontSize: 12,
@@ -168,21 +173,21 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#3f3f46",
+    color: colors.ink,
     marginTop: 4,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#d4d4d8",
+    borderColor: colors.field,
     borderRadius: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 8,
     fontSize: 14,
-    color: "#18181b",
+    color: colors.ink,
   },
   row: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
   },
   half: {
     flex: 1,
@@ -190,23 +195,23 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    gap: 10,
-    marginTop: 10,
+    gap: 8,
+    marginTop: 8,
   },
   cancelBtn: {
     borderWidth: 1,
-    borderColor: "#d4d4d8",
-    paddingHorizontal: 14,
+    borderColor: colors.field,
+    paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 8,
   },
   cancelText: {
     fontSize: 13,
-    color: "#27272a",
+    color: colors.ink,
     fontWeight: "500",
   },
   saveBtn: {
-    backgroundColor: "#18181b",
+    backgroundColor: colors.accent,
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 8,
@@ -216,7 +221,7 @@ const styles = StyleSheet.create({
   },
   saveText: {
     fontSize: 13,
-    color: "#ffffff",
+    color: colors.surface,
     fontWeight: "600",
   },
 });

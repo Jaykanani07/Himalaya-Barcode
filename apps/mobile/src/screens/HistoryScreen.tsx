@@ -12,10 +12,12 @@ import {
   type User,
   type Workspace,
 } from "@himalaya/shared";
-import type { DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import { mapMobileAuthError } from "../lib/authErrors";
 import { getMobileFirebaseClients } from "../lib/firebase";
+import { usePagedList } from "../lib/usePagedList";
+import { ScrollList, SkeletonList, Tap } from "../components/ui";
+import { colors } from "../theme";
 
 interface HistoryScreenProps {
   user: User;
@@ -41,18 +43,29 @@ export function HistoryScreen({ user, workspace }: HistoryScreenProps) {
   const [productMatches, setProductMatches] = useState<Product[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
-  const [cursorStack, setCursorStack] = useState<
-    Array<QueryDocumentSnapshot<DocumentData> | null>
-  >([null]);
-  const [entries, setEntries] = useState<StockHistory[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [lastDoc, setLastDoc] =
-    useState<QueryDocumentSnapshot<DocumentData> | null>(null);
-  const [loading, setLoading] = useState(true);
   const [reloadTick, setReloadTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const currentCursor = cursorStack[cursorStack.length - 1] ?? null;
+
+  const list = usePagedList<StockHistory>(
+    [workspace.id, user.id, selectedProduct?.id, filterUserId, startDate, endDate, reloadTick].join("|"),
+    async (cursor) => {
+      const res = await fetchStockHistoryPage(getMobileFirebaseClients(), {
+        workspaceId: workspace.id,
+        currentUser: user,
+        productId: selectedProduct?.id,
+        filterUserId: filterUserId || undefined,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+        pageSize: HISTORY_PAGE_SIZE,
+        cursor,
+      });
+      setError(null);
+      return { items: res.entries, hasMore: res.hasMore, lastDoc: res.lastDoc };
+    },
+    (err) => setError(mapMobileAuthError(err))
+  );
+  const entries = list.items;
 
   useEffect(() => {
     if (!canViewAll) return;
@@ -67,48 +80,6 @@ export function HistoryScreen({ user, workspace }: HistoryScreenProps) {
       active = false;
     };
   }, [workspace.id, canViewAll]);
-
-  useEffect(() => {
-    let active = true;
-    const clients = getMobileFirebaseClients();
-
-    fetchStockHistoryPage(clients, {
-      workspaceId: workspace.id,
-      currentUser: user,
-      productId: selectedProduct?.id,
-      filterUserId: filterUserId || undefined,
-      startDate: startDate || undefined,
-      endDate: endDate || undefined,
-      pageSize: HISTORY_PAGE_SIZE,
-      cursor: currentCursor,
-    })
-      .then((res) => {
-        if (!active) return;
-        setEntries(res.entries);
-        setHasMore(res.hasMore);
-        setLastDoc(res.lastDoc);
-        setError(null);
-      })
-      .catch((err) => {
-        if (active) setError(mapMobileAuthError(err));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [
-    workspace.id,
-    user,
-    selectedProduct?.id,
-    filterUserId,
-    startDate,
-    endDate,
-    currentCursor,
-    reloadTick,
-  ]);
 
   const userDisplayMap = useMemo(() => {
     const map: Record<string, string> = {
@@ -148,8 +119,6 @@ export function HistoryScreen({ user, workspace }: HistoryScreenProps) {
 
   function applyDatePreset(preset: "all" | "today" | "week") {
     const now = new Date();
-    setLoading(true);
-    setCursorStack([null]);
     if (preset === "all") {
       setStartDate("");
       setEndDate("");
@@ -185,15 +154,14 @@ export function HistoryScreen({ user, workspace }: HistoryScreenProps) {
             <Text style={styles.subtitle}>{t("historyOwnOnlyNote")}</Text>
           ) : null}
         </View>
-        <Pressable
+        <Tap
           style={styles.refreshBtn}
           onPress={() => {
-            setLoading(true);
             setReloadTick((n) => n + 1);
           }}
         >
           <Text style={styles.refreshBtnText}>{t("refreshButton")}</Text>
-        </Pressable>
+        </Tap>
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -208,39 +176,35 @@ export function HistoryScreen({ user, workspace }: HistoryScreenProps) {
             onChangeText={(val) => void handleProductSearch(val)}
           />
           {selectedProduct ? (
-            <Pressable
+            <Tap
               style={styles.clearBtn}
               onPress={() => {
-                setLoading(true);
                 setSelectedProduct(null);
                 setProductQuery("");
                 setProductMatches([]);
-                setCursorStack([null]);
               }}
             >
               <Text style={styles.clearBtnText}>{t("clearFilterButton")}</Text>
-            </Pressable>
+            </Tap>
           ) : null}
         </View>
 
         {productMatches.length > 0 && !selectedProduct ? (
           <View style={styles.matchList}>
             {productMatches.map((p) => (
-              <Pressable
+              <Tap
                 key={p.id}
                 style={styles.matchItem}
                 onPress={() => {
-                  setLoading(true);
                   setSelectedProduct(p);
                   setProductQuery(p.name);
                   setProductMatches([]);
-                  setCursorStack([null]);
                 }}
               >
                 <Text style={styles.matchText}>
                   {p.name} ({p.barcode})
                 </Text>
-              </Pressable>
+              </Tap>
             ))}
           </View>
         ) : null}
@@ -249,12 +213,10 @@ export function HistoryScreen({ user, workspace }: HistoryScreenProps) {
           <>
             <Text style={styles.filterLabel}>{t("filterUserLabel")}</Text>
             <View style={styles.chipWrap}>
-              <Pressable
+              <Tap
                 style={[styles.chip, !filterUserId && styles.chipActive]}
                 onPress={() => {
-                  setLoading(true);
                   setFilterUserId("");
-                  setCursorStack([null]);
                 }}
               >
                 <Text
@@ -265,17 +227,15 @@ export function HistoryScreen({ user, workspace }: HistoryScreenProps) {
                 >
                   {t("allUsersOption")}
                 </Text>
-              </Pressable>
+              </Tap>
               {usersList.map((u) => {
                 const selected = filterUserId === u.id;
                 return (
-                  <Pressable
+                  <Tap
                     key={u.id}
                     style={[styles.chip, selected && styles.chipActive]}
                     onPress={() => {
-                      setLoading(true);
                       setFilterUserId(u.id);
-                      setCursorStack([null]);
                     }}
                   >
                     <Text
@@ -286,7 +246,7 @@ export function HistoryScreen({ user, workspace }: HistoryScreenProps) {
                     >
                       {u.displayName}
                     </Text>
-                  </Pressable>
+                  </Tap>
                 );
               })}
             </View>
@@ -294,7 +254,7 @@ export function HistoryScreen({ user, workspace }: HistoryScreenProps) {
         ) : null}
 
         <View style={styles.chipWrap}>
-          <Pressable
+          <Tap
             style={[styles.chip, !startDate && !endDate && styles.chipActive]}
             onPress={() => applyDatePreset("all")}
           >
@@ -306,32 +266,34 @@ export function HistoryScreen({ user, workspace }: HistoryScreenProps) {
             >
               {t("allDatesPresetButton")}
             </Text>
-          </Pressable>
-          <Pressable
+          </Tap>
+          <Tap
             style={styles.chip}
             onPress={() => applyDatePreset("today")}
           >
             <Text style={styles.chipText}>{t("todayPresetButton")}</Text>
-          </Pressable>
-          <Pressable
+          </Tap>
+          <Tap
             style={styles.chip}
             onPress={() => applyDatePreset("week")}
           >
             <Text style={styles.chipText}>{t("last7DaysPresetButton")}</Text>
-          </Pressable>
+          </Tap>
         </View>
       </View>
 
-      {loading ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.muted}>{t("loadingText")}</Text>
-        </View>
+      {list.loading ? (
+        <SkeletonList />
       ) : entries.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.muted}>{t("noHistoryFound")}</Text>
         </View>
       ) : (
-        <View style={styles.list}>
+        <ScrollList
+          hasMore={list.hasMore}
+          loadingMore={list.loadingMore}
+          onEndReached={list.loadMore}
+        >
           {entries.map((entry) => {
             const sign = entry.type === "add" ? "+" : "-";
             return (
@@ -361,50 +323,15 @@ export function HistoryScreen({ user, workspace }: HistoryScreenProps) {
               </View>
             );
           })}
-        </View>
+        </ScrollList>
       )}
-
-      <View style={styles.pager}>
-        <Text style={styles.muted}>
-          {t("pageLabel")} {cursorStack.length}
-        </Text>
-        <View style={styles.rowGap}>
-          <Pressable
-            style={[
-              styles.pageBtn,
-              cursorStack.length <= 1 && styles.pageBtnDisabled,
-            ]}
-            disabled={cursorStack.length <= 1}
-            onPress={() => {
-              setLoading(true);
-              setCursorStack((prev) => prev.slice(0, -1));
-            }}
-          >
-            <Text style={styles.pageBtnText}>{t("previousPageButton")}</Text>
-          </Pressable>
-          <Pressable
-            style={[
-              styles.pageBtn,
-              (!hasMore || !lastDoc) && styles.pageBtnDisabled,
-            ]}
-            disabled={!hasMore || !lastDoc}
-            onPress={() => {
-              if (!lastDoc) return;
-              setLoading(true);
-              setCursorStack((prev) => [...prev, lastDoc]);
-            }}
-          >
-            <Text style={styles.pageBtnText}>{t("nextPageButton")}</Text>
-          </Pressable>
-        </View>
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 12,
+    gap: 16,
     paddingBottom: 24,
   },
   topRow: {
@@ -419,47 +346,47 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#18181b",
+    color: colors.ink,
   },
   subtitle: {
     fontSize: 12,
-    color: "#52525b",
-    marginTop: 2,
+    color: colors.muted,
+    marginTop: 0,
   },
   refreshBtn: {
     borderWidth: 1,
-    borderColor: "#d4d4d8",
-    backgroundColor: "#ffffff",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    borderColor: colors.field,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 8,
   },
   refreshBtnText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#18181b",
+    color: colors.ink,
   },
   error: {
-    backgroundColor: "#fef2f2",
-    borderColor: "#fecaca",
+    backgroundColor: "#fbeeeb",
+    borderColor: colors.line,
     borderWidth: 1,
-    color: "#b91c1c",
-    padding: 10,
+    color: colors.warn,
+    padding: 8,
     borderRadius: 8,
     fontSize: 12,
   },
   filterCard: {
-    backgroundColor: "#ffffff",
-    borderColor: "#e4e4e7",
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
     borderWidth: 1,
     borderRadius: 12,
-    padding: 12,
+    padding: 16,
     gap: 8,
   },
   filterLabel: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#3f3f46",
+    color: colors.ink,
   },
   rowGap: {
     flexDirection: "row",
@@ -468,115 +395,115 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: "#d4d4d8",
+    borderColor: colors.field,
     borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
     fontSize: 13,
-    color: "#18181b",
+    color: colors.ink,
   },
   clearBtn: {
     borderWidth: 1,
-    borderColor: "#d4d4d8",
+    borderColor: colors.field,
     borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
   },
   clearBtnText: {
     fontSize: 12,
-    color: "#27272a",
+    color: colors.ink,
   },
   matchList: {
     borderWidth: 1,
-    borderColor: "#e4e4e7",
+    borderColor: colors.line,
     borderRadius: 8,
-    backgroundColor: "#fafafa",
+    backgroundColor: colors.page,
   },
   matchItem: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#e4e4e7",
+    borderBottomColor: colors.line,
   },
   matchText: {
     fontSize: 12,
-    color: "#18181b",
+    color: colors.ink,
   },
   chipWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 6,
+    gap: 8,
   },
   chip: {
     borderWidth: 1,
-    borderColor: "#d4d4d8",
+    borderColor: colors.field,
     borderRadius: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    backgroundColor: "#ffffff",
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    backgroundColor: colors.surface,
   },
   chipActive: {
-    backgroundColor: "#18181b",
-    borderColor: "#18181b",
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   chipText: {
     fontSize: 12,
-    color: "#3f3f46",
+    color: colors.ink,
   },
   chipTextActive: {
-    color: "#ffffff",
+    color: colors.surface,
     fontWeight: "600",
   },
   emptyCard: {
-    backgroundColor: "#ffffff",
-    borderColor: "#e4e4e7",
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
     borderWidth: 1,
     borderRadius: 12,
     padding: 16,
   },
   muted: {
     fontSize: 13,
-    color: "#52525b",
+    color: colors.muted,
   },
   list: {
     gap: 8,
   },
   entryCard: {
-    backgroundColor: "#ffffff",
-    borderColor: "#e4e4e7",
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
     borderWidth: 1,
     borderRadius: 10,
-    padding: 12,
+    padding: 16,
     gap: 4,
   },
   entryProduct: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#18181b",
+    color: colors.ink,
     flex: 1,
   },
   entryDelta: {
     fontSize: 12,
     fontWeight: "700",
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 0,
     borderRadius: 6,
   },
   deltaAdd: {
-    backgroundColor: "#ecfdf5",
-    color: "#065f46",
+    backgroundColor: colors.accentSoft,
+    color: colors.accent,
   },
   deltaRem: {
-    backgroundColor: "#fef3c7",
-    color: "#92400e",
+    backgroundColor: "#fbeeeb",
+    color: colors.warn,
   },
   entryMeta: {
     fontSize: 12,
-    color: "#3f3f46",
+    color: colors.ink,
   },
   entryDate: {
     fontSize: 11,
-    color: "#71717a",
+    color: colors.muted,
   },
   pager: {
     flexDirection: "row",
@@ -586,11 +513,11 @@ const styles = StyleSheet.create({
   },
   pageBtn: {
     borderWidth: 1,
-    borderColor: "#d4d4d8",
-    backgroundColor: "#ffffff",
+    borderColor: colors.field,
+    backgroundColor: colors.surface,
     borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   pageBtnDisabled: {
     opacity: 0.4,
@@ -598,7 +525,7 @@ const styles = StyleSheet.create({
   pageBtnText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#18181b",
+    color: colors.ink,
   },
 });
 

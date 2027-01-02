@@ -24,7 +24,7 @@ service cloud.firestore {
 
     function isSuperAdmin() {
       return isSignedIn()
-        && request.auth.token.role == "superAdmin"
+        && request.auth.token.get("role", "") == "superAdmin"
         && (!callerExists() || callerData().active == true);
     }
 
@@ -35,8 +35,42 @@ service cloud.firestore {
         && callerData().workspaceId == workspaceId;
     }
 
+    function workspaceDoc(workspaceId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId)).data;
+    }
+
+    // Accounts saved before permissions were split have no permsVersion; their
+    // old permissions include the new ones (see LEGACY_GRANTS in permissions.ts).
+    function legacySources(perm) {
+      return perm in ["create_product", "delete_product", "edit_price"] ? ["edit_product"]
+        : perm in ["add_member", "edit_member", "disable_member"] ? ["manage_employees"]
+        : perm == "view_team" ? ["manage_employees", "manage_admins"]
+        : perm == "view_bills" ? ["create_bill", "view_all_history"]
+        : perm == "download_backup" ? ["manage_admins"]
+        : [];
+    }
+
+    function moduleOf(perm) {
+      return perm in ["add_stock", "remove_stock"] ? "stock"
+        : perm in ["view_bills", "create_bill"] ? "billing"
+        : perm in ["view_own_history", "view_all_history"] ? "history"
+        : perm in ["view_team", "add_member", "edit_member", "disable_member"] ? "team"
+        : perm == "manage_admins" ? "roles"
+        : perm == "download_backup" ? "backups"
+        : "products";
+    }
+
+    // Rules allow only so many checks per write (a 100-line bill is close to it),
+    // so skip the module lookup when nothing is switched off.
+    function workspaceAllows(ws, perm) {
+      return ws.get("enabled", true) == true
+        && (ws.get("disabledModules", []).size() == 0 || !(moduleOf(perm) in ws.disabledModules));
+    }
+
     function callerMatchesRolePerm(perm) {
-      return (perm in callerData().permissions)
+      return (perm in callerData().permissions
+          || (!("permsVersion" in callerData())
+            && callerData().permissions.hasAny(legacySources(perm))))
         && (
           !("role" in request.auth.token)
           || request.auth.token.role == null
@@ -47,33 +81,58 @@ service cloud.firestore {
     function isActiveMember(workspaceId) {
       return workspaceId is string && (
         isSuperAdmin()
-        || (isCallerActive() && callerMatchesWorkspace(workspaceId))
+        || (isCallerActive() && callerMatchesWorkspace(workspaceId)
+          && workspaceDoc(workspaceId).get("enabled", true) == true)
       );
     }
 
     function hasPerm(workspaceId, perm) {
       return workspaceId is string && (
         isSuperAdmin()
-        || (isCallerActive() && callerMatchesWorkspace(workspaceId) && callerMatchesRolePerm(perm))
+        || (isCallerActive() && callerMatchesWorkspace(workspaceId) && callerMatchesRolePerm(perm)
+          && workspaceAllows(workspaceDoc(workspaceId), perm))
       );
     }
 
-    function workspaceDoc(workspaceId) {
-      return get(/databases/$(database)/documents/workspaces/$(workspaceId)).data;
+    // Seats: seats/{workspaceId} counts active members so limits can be enforced.
+    function seatClass(data) {
+      return data.active == false ? "none" : data.roleId == "admin" ? "admin" : "employee";
+    }
+
+    function seatsPath(workspaceId) {
+      return /databases/$(database)/documents/seats/$(workspaceId);
+    }
+
+    // A member write that takes or frees a seat must update the count with it.
+    function seatIsCounted(userId, workspaceId, oldClass, data) {
+      return oldClass == seatClass(data)
+        || !exists(seatsPath(workspaceId))
+        || (data.seatRev == getAfter(seatsPath(workspaceId)).data.rev
+          && getAfter(seatsPath(workspaceId)).data.rev == get(seatsPath(workspaceId)).data.rev + 1
+          && getAfter(seatsPath(workspaceId)).data.lastUserId == userId);
     }
 
     function isPrivilegedUserPayload(data) {
-      return ("manage_admins" in data.permissions)
-        || ("manage_employees" in data.permissions)
+      return data.permissions.hasAny(
+          ["manage_admins", "manage_employees", "add_member", "edit_member", "disable_member"])
         || data.roleId == "superAdmin"
         || data.roleId == "admin";
     }
 
-    // Workspaces (only Super Admin can create, rename, or list all)
+    function isValidWorkspaceExtras(data) {
+      return data.get("enabled", true) is bool
+        && data.get("disabledModules", []) is list
+        && data.get("maxAdmins", 0) is int
+        && data.get("maxEmployees", 0) is int
+        && data.get("logo", "").size() <= 150000;
+    }
+
+    // Workspaces (only Super Admin can create, change, or list all)
     match /workspaces/{workspaceId} {
+      // Members of a disabled workspace can still read it, to be told why.
       allow read: if isSignedIn() && (
         isSuperAdmin()
-        || isActiveMember(workspaceId)
+        || (isCallerActive() && callerMatchesWorkspace(workspaceId))
       );
 
       allow create: if isSuperAdmin()
@@ -85,17 +144,22 @@ service cloud.firestore {
         && request.resource.data.prefix.size() > 0
         && request.resource.data.qrVersion is int
         && request.resource.data.qrVersion >= 1
-        && request.resource.data.allowNegativeStock is bool;
+        && request.resource.data.allowNegativeStock is bool
+        && isValidWorkspaceExtras(request.resource.data);
 
-      allow update: if isSuperAdmin()
-        && request.resource.data.id == resource.data.id
-        && request.resource.data.ownerId == resource.data.ownerId
-        && request.resource.data.prefix == resource.data.prefix
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.qrVersion is int
-        && request.resource.data.qrVersion >= resource.data.qrVersion
-        && request.resource.data.allowNegativeStock is bool;
+      allow update: if (isSuperAdmin()
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.prefix == resource.data.prefix
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.qrVersion is int
+          && request.resource.data.qrVersion >= resource.data.qrVersion
+          && request.resource.data.allowNegativeStock is bool
+          && isValidWorkspaceExtras(request.resource.data))
+        // Whoever may download a backup records when they did.
+        || (hasPerm(workspaceId, "download_backup")
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["lastBackupAt"]));
 
       allow delete: if false;
     }
@@ -108,9 +172,10 @@ service cloud.firestore {
         || (
           resource.data.workspaceId is string
           && (
-            hasPerm(resource.data.workspaceId, "manage_employees")
+            hasPerm(resource.data.workspaceId, "view_team")
             || hasPerm(resource.data.workspaceId, "manage_admins")
             || hasPerm(resource.data.workspaceId, "view_all_history")
+            || hasPerm(resource.data.workspaceId, "download_backup")
           )
         )
       );
@@ -129,8 +194,9 @@ service cloud.firestore {
         && (
           isSuperAdmin()
           || (
-            hasPerm(request.resource.data.workspaceId, "manage_employees")
+            hasPerm(request.resource.data.workspaceId, "add_member")
             && !isPrivilegedUserPayload(request.resource.data)
+            && seatIsCounted(userId, request.resource.data.workspaceId, "none", request.resource.data)
           )
         );
 
@@ -144,20 +210,64 @@ service cloud.firestore {
         && (
           isSuperAdmin()
           || (
-            hasPerm(resource.data.workspaceId, "manage_employees")
-            && !isPrivilegedUserPayload(resource.data)
+            !isPrivilegedUserPayload(resource.data)
             && !isPrivilegedUserPayload(request.resource.data)
+            && (isAllowedMemberEdit(userId, resource.data, request.resource.data)
+              // Editing a role hands its new permissions to the people who have it.
+              || (hasPerm(resource.data.workspaceId, "manage_admins")
+                && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(["roleName", "permissions", "permsVersion", "updatedAt"])))
           )
         );
 
       allow delete: if false;
     }
 
+    function isAllowedMemberEdit(userId, oldData, newData) {
+      let wsId = oldData.workspaceId;
+      let changed = newData.diff(oldData).affectedKeys();
+      return (!changed.hasAny(["active"]) || hasPerm(wsId, "disable_member"))
+        && (!changed.hasAny(["displayName", "loginId", "roleId", "roleName", "permissions"])
+          || hasPerm(wsId, "edit_member"))
+        && (hasPerm(wsId, "edit_member") || hasPerm(wsId, "disable_member"))
+        && seatIsCounted(userId, wsId, seatClass(oldData), newData);
+    }
+
+    match /seats/{workspaceId} {
+      allow read: if hasPerm(workspaceId, "view_team");
+      allow create: if isSuperAdmin();
+      allow update: if isSuperAdmin() || isValidSeatUpdate(workspaceId, resource.data, request.resource.data);
+      allow delete: if false;
+    }
+
+    // The counts may only move by what the one user written alongside explains.
+    function isValidSeatUpdate(workspaceId, oldSeats, newSeats) {
+      let userPath = /databases/$(database)/documents/users/$(newSeats.lastUserId);
+      let user = getAfter(userPath).data;
+      let before = exists(userPath) ? seatClass(get(userPath).data) : "none";
+      let after = seatClass(user);
+      return (hasPerm(workspaceId, "add_member")
+          || hasPerm(workspaceId, "edit_member")
+          || hasPerm(workspaceId, "disable_member"))
+        && user.workspaceId == workspaceId
+        && newSeats.workspaceId == workspaceId
+        && newSeats.rev == oldSeats.rev + 1
+        && user.seatRev == newSeats.rev
+        && newSeats.admins == oldSeats.admins + (after == "admin" ? 1 : 0) - (before == "admin" ? 1 : 0)
+        && newSeats.employees == oldSeats.employees + (after == "employee" ? 1 : 0) - (before == "employee" ? 1 : 0)
+        && (after != "employee" || before == "employee"
+          || newSeats.employees <= workspaceDoc(workspaceId).get("maxEmployees", 100000))
+        && (after != "admin" || before == "admin"
+          || newSeats.admins <= workspaceDoc(workspaceId).get("maxAdmins", 100000));
+    }
+
     // Roles
     match /roles/{roleId} {
       allow read: if isActiveMember(resource.data.workspaceId);
 
-      allow create: if isSuperAdmin()
+      allow create: if (isSuperAdmin()
+          || (hasPerm(request.resource.data.workspaceId, "manage_admins")
+            && request.resource.data.isBuiltIn == false))
         && request.resource.data.id == roleId
         && request.resource.data.workspaceId is string
         && request.resource.data.name is string
@@ -175,9 +285,10 @@ service cloud.firestore {
 
     // Products (stock is public within workspace; price is isolated in private/pricing)
     match /products/{productId} {
-      allow read: if hasPerm(resource.data.workspaceId, "scan_product");
+      allow read: if hasPerm(resource.data.workspaceId, "scan_product")
+        || hasPerm(resource.data.workspaceId, "download_backup");
 
-      allow create: if hasPerm(request.resource.data.workspaceId, "edit_product")
+      allow create: if hasPerm(request.resource.data.workspaceId, "create_product")
         && request.resource.data.id == productId
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
@@ -197,12 +308,14 @@ service cloud.firestore {
         && (
           // Case 1: Metadata edit / archive without changing stock
           (
-            hasPerm(resource.data.workspaceId, "edit_product")
-            && request.resource.data.stock == resource.data.stock
+            request.resource.data.stock == resource.data.stock
             && request.resource.data.get("lastHistoryId", "") == resource.data.get("lastHistoryId", "")
+            && isAllowedProductEdit(resource.data, request.resource.data)
           )
-          // Case 2: Atomic stock change paired with a matching stockHistory entry
-          || isValidStockUpdate(productId, resource.data, request.resource.data)
+          // Case 2: add/remove paired with a stockHistory entry; Case 3: bill
+          || (request.resource.data.diff(resource.data).affectedKeys().hasAny(["lastBillId"])
+            ? isValidBillStockUpdate(productId, resource.data, request.resource.data)
+            : isValidStockUpdate(productId, resource.data, request.resource.data))
         );
 
       allow delete: if false;
@@ -220,7 +333,7 @@ service cloud.firestore {
           )
         );
 
-        allow create, update: if hasPerm(request.resource.data.workspaceId, "edit_product")
+        allow create, update: if hasPerm(request.resource.data.workspaceId, "edit_price")
           && request.resource.data.price is number
           && request.resource.data.price >= 0
           && (
@@ -231,6 +344,13 @@ service cloud.firestore {
 
         allow delete: if false;
       }
+    }
+
+    // Editing details and deleting (archiving) are separate permissions.
+    function isAllowedProductEdit(oldData, newData) {
+      let changed = newData.diff(oldData).affectedKeys();
+      return (!changed.hasAny(["archived"]) || hasPerm(oldData.workspaceId, "delete_product"))
+        && (changed.hasOnly(["archived", "updatedAt"]) || hasPerm(oldData.workspaceId, "edit_product"));
     }
 
     function isValidStockUpdate(productId, oldData, newData) {
@@ -262,9 +382,33 @@ service cloud.firestore {
         );
     }
 
-    // Stock history: create-only, bound to a matching product update
+    // Bill writes look up only the bill, never one document per line: rules allow
+    // 20 lookups per transaction, so per-line lookups would cap the bill length.
+    // bills/{billId}.quantities maps productId to the quantity sold.
+    function isNewBillLine(billId, workspaceId, productId, quantity) {
+      let billPath = /databases/$(database)/documents/bills/$(billId);
+      return !exists(billPath)
+        && getAfter(billPath).data.workspaceId == workspaceId
+        && getAfter(billPath).data.createdBy == request.auth.uid
+        && getAfter(billPath).data.quantities[productId] == quantity;
+    }
+
+    function isValidBillStockUpdate(productId, oldData, newData) {
+      let wsId = oldData.workspaceId;
+      return newData.diff(oldData).affectedKeys().hasOnly(["stock", "lastHistoryId", "lastBillId", "updatedAt"])
+        && newData.stock is number
+        && newData.stock < oldData.stock
+        && (newData.stock >= 0 || workspaceDoc(wsId).allowNegativeStock == true)
+        && newData.lastHistoryId == newData.lastBillId + "_" + productId
+        && hasPerm(wsId, "create_bill")
+        && hasPerm(wsId, "view_price")
+        && isNewBillLine(newData.lastBillId, wsId, productId, oldData.stock - newData.stock);
+    }
+
+    // Stock history: create-only, bound to a matching product update or bill
     match /stockHistory/{entryId} {
       allow read: if hasPerm(resource.data.workspaceId, "view_all_history")
+        || hasPerm(resource.data.workspaceId, "download_backup")
         || (
           hasPerm(resource.data.workspaceId, "view_own_history")
           && resource.data.userId == request.auth.uid
@@ -280,29 +424,46 @@ service cloud.firestore {
         && request.resource.data.stockBefore is number
         && request.resource.data.stockAfter is number
         && request.resource.data.type in ["add", "remove", "bill"]
-        && (
-          (request.resource.data.type == "add" && hasPerm(request.resource.data.workspaceId, "add_stock"))
-          || (request.resource.data.type == "remove" && hasPerm(request.resource.data.workspaceId, "remove_stock"))
-          || (
-            request.resource.data.type == "bill"
-            && hasPerm(request.resource.data.workspaceId, "create_bill")
-            && request.resource.data.billId is string
-            && request.resource.data.billId.size() > 0
-            && existsAfter(/databases/$(database)/documents/bills/$(request.resource.data.billId))
-          )
-        )
-        && getAfter(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.workspaceId == request.resource.data.workspaceId
-        && getAfter(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.get("lastHistoryId", "") == entryId;
+        && (isBillLineEntry(entryId, request.resource.data)
+          ? hasPerm(request.resource.data.workspaceId, "create_bill")
+          : isProductBoundEntry(entryId, request.resource.data));
 
       allow update, delete: if false;
     }
 
+    function isBillLineEntry(entryId, data) {
+      return data.type == "bill"
+        && data.billId is string
+        && entryId == data.billId + "_" + data.productId
+        && isNewBillLine(data.billId, data.workspaceId, data.productId, data.amount);
+    }
+
+    // Add/remove entries, and bills saved by older app versions.
+    function isProductBoundEntry(entryId, data) {
+      return (
+          (data.type == "add" && hasPerm(data.workspaceId, "add_stock"))
+          || (data.type == "remove" && hasPerm(data.workspaceId, "remove_stock"))
+          || (
+            data.type == "bill"
+            && hasPerm(data.workspaceId, "create_bill")
+            && data.billId is string
+            && data.billId.size() > 0
+            && existsAfter(/databases/$(database)/documents/bills/$(data.billId))
+          )
+        )
+        && getAfter(/databases/$(database)/documents/products/$(data.productId)).data.workspaceId == data.workspaceId
+        && getAfter(/databases/$(database)/documents/products/$(data.productId)).data.get("lastHistoryId", "") == entryId;
+    }
+
     // Bills: create-only
     match /bills/{billId} {
-      allow read: if hasPerm(resource.data.workspaceId, "create_bill")
-        || hasPerm(resource.data.workspaceId, "view_all_history");
+      // Bills show prices, so both reading and creating need view_price.
+      allow read: if hasPerm(resource.data.workspaceId, "view_price")
+        && (hasPerm(resource.data.workspaceId, "view_bills")
+          || hasPerm(resource.data.workspaceId, "download_backup"));
 
       allow create: if hasPerm(request.resource.data.workspaceId, "create_bill")
+        && hasPerm(request.resource.data.workspaceId, "view_price")
         && request.resource.data.id == billId
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.billNumber is int
@@ -343,6 +504,7 @@ service cloud.firestore {
         && (
           request.resource.data.nextBarcodeNumber == resource.data.nextBarcodeNumber
           || hasPerm(workspaceId, "edit_product")
+          || hasPerm(workspaceId, "create_product")
         )
         && (
           request.resource.data.nextBillNumber == resource.data.nextBillNumber
